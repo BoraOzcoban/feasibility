@@ -20,14 +20,21 @@ function RedirectTo({ path }) {
 // Signed-out visitors see the login form at whatever URL they opened, and
 // stay on that URL once they sign in.
 function RequireSession() {
-  const { session } = useAppContext();
+  const { session, sessionReady } = useAppContext();
+  if (!sessionReady) return <SessionLoading />;
   return session ? <Outlet /> : <AuthPage />;
+}
+
+// Blank page while the stored session is read (a fraction of a second).
+function SessionLoading() {
+  return <main className="auth-shell" aria-busy="true" />;
 }
 
 // The login form, or the dashboard once signed in. A password recovery link
 // also signs the user in, so the reset form stays until the password is set.
 function LoginRoute() {
-  const { mode, session } = useAppContext();
+  const { mode, session, sessionReady } = useAppContext();
+  if (!sessionReady) return <SessionLoading />;
   return session && mode !== "reset" ? <RedirectTo path="/dashboard" /> : <AuthPage />;
 }
 

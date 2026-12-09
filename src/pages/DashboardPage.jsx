@@ -22,17 +22,35 @@ export default function DashboardPage() {
     decisionKpis,
     executiveSummary,
     feasibilityChecklist,
+    financialLoading,
     feasibilityVerdict,
     form,
     goTo,
     hasFinancialSourceData,
+    operationsLoading,
     operationsWorkspace,
+    planningLoaded,
     setDashboardProductScope,
   } = useAppContext();
 
   const status = feasibilityVerdict.status;
   const risks = dashboardRiskRows.filter((risk) => hasFinancialSourceData || !risk.readinessItem).slice(0, 3);
   const products = operationsWorkspace.products;
+  // Until the first load finishes there is nothing to decide on; say so
+  // instead of showing "no products yet".
+  const firstLoad = !products.length && (operationsLoading || financialLoading || !planningLoaded);
+
+  if (firstLoad) {
+    return (
+      <DashboardLayout activePage="dashboard/overview">
+        <div className="page decision-page">
+          <section className="card" aria-busy="true">
+            <p>{copy("Loading your data...", "Verileriniz yükleniyor...")}</p>
+          </section>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout activePage="dashboard/overview">

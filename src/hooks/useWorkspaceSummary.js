@@ -270,7 +270,8 @@ export function useWorkspaceSummary({
   const financialMonthCount = getProjectionMonthCount(financialHorizon);
   const currentOperationPlans = getCurrentOperationPlans(dashboardOperationsWorkspace);
   const activePlanResults = currentOperationPlans.map((plan) => plan.result || {}).filter(hasViablePlanResult);
-  const dashboardCompanyName = currentProfile?.company?.name || currentProfile?.company_id || "Atera";
+  // Empty until the profile loads, rather than a placeholder company name.
+  const dashboardCompanyName = currentProfile ? currentProfile.company?.name || currentProfile.company_id || "" : "";
 
   const hasOperationData = Boolean(
     operationsWorkspace.products.length ||
