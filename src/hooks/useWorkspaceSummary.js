@@ -329,7 +329,7 @@ export function useWorkspaceSummary({
         copy("Investment return", "Yatırım getirisi"),
       ],
       key: "financial",
-      label: copy("Financial Export", "Finansal Export"),
+      label: copy("Financial Report", "Finansal Rapor"),
       tone: "violet",
     },
     {
@@ -343,7 +343,7 @@ export function useWorkspaceSummary({
         copy("Tracked cost", "Takip edilen maliyet"),
       ],
       key: "operations",
-      label: copy("Operations Export", "Operasyon Export"),
+      label: copy("Operations Report", "Operasyon Raporu"),
       tone: "teal",
     },
     {
@@ -357,7 +357,7 @@ export function useWorkspaceSummary({
         copy("Revenue quality", "Gelir kalitesi"),
       ],
       key: "sales",
-      label: copy("Sales Export", "Satış Export"),
+      label: copy("Sales Report", "Satış Raporu"),
       tone: "lime",
     },
     {

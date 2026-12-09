@@ -587,7 +587,7 @@ export default function OperationPlanner() {
                                 updateOperationPlanRow("operationRows", index, "equipmentId", event.target.value)
                               }
                             >
-                              <option value="">{copy("Optional", "Opsiyonel")}</option>
+                              <option value="">{copy("Optional", "İsteğe bağlı")}</option>
                               {operationsWorkspace.equipment.map((equipment) => (
                                 <option value={equipment.id} key={equipment.id}>
                                   {equipment.name}

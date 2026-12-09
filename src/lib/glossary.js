@@ -134,8 +134,8 @@ export const glossaryEntries = [
     infoTr: "Planlanan faaliyeti üretmek, işletmek, finanse etmek veya teslim etmek için harcanan para.",
   },
   {
-    en: ["Revenue", "Monthly revenue", "Estimated Revenue", "Income"],
-    tr: ["Ciro", "Aylık ciro", "Tahmini Ciro", "Gelir"],
+    en: ["Revenue", "Monthly revenue", "Average monthly sales", "Estimated Revenue", "Income"],
+    tr: ["Ciro", "Aylık ciro", "Aylık ortalama satış", "Tahmini Ciro", "Gelir"],
     infoEn: "Sales income generated from product demand and selling price.",
     infoTr: "Ürün talebi ve satış fiyatından oluşan satış geliri.",
   },
@@ -158,8 +158,8 @@ export const glossaryEntries = [
     infoTr: "Müşteri tahsilatları gelmeden operasyonu taşımak için gereken nakit.",
   },
   {
-    en: ["Cash runway"],
-    tr: ["Nakit dayanma", "Kısa nakit dayanma"],
+    en: ["Cash runway", "Cash lasts"],
+    tr: ["Nakit dayanma", "Kısa nakit dayanma", "Nakit kaç ay yetiyor"],
     infoEn: "How long available cash can support the plan before it runs out.",
     infoTr: "Mevcut nakdin planı tükenmeden ne kadar süre taşıyabileceği.",
   },
@@ -242,8 +242,8 @@ export const glossaryEntries = [
     infoTr: "Ürün, kanal, zamanlama ve hacme göre beklenen gelecek satışlar.",
   },
   {
-    en: ["Inventory", "Inventory risk", "Unsold inventory", "Inventory Cost"],
-    tr: ["Stok", "Stok riski", "Satılmayan stok", "Stok maliyeti"],
+    en: ["Inventory", "Inventory risk", "Unsold inventory", "Stock at period end", "Inventory Cost"],
+    tr: ["Stok", "Stok riski", "Satılmayan stok", "Dönem sonu stok", "Stok maliyeti"],
     infoEn: "Units held before sale and the risk or cost of carrying them.",
     infoTr: "Satış öncesi elde tutulan ürünler ve bunları taşımanın riski veya maliyeti.",
   },
@@ -279,7 +279,7 @@ export const glossaryEntries = [
   },
   {
     en: ["Required", "Optional"],
-    tr: ["Zorunlu", "Opsiyonel"],
+    tr: ["Zorunlu", "İsteğe bağlı"],
     infoEn: "Shows whether the field must be filled before saving or calculation.",
     infoTr: "Alanının kayıt veya hesaplama öncesi doldurulmasının gerekip gerekmediğini gösterir.",
   },

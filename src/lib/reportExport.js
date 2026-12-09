@@ -173,7 +173,10 @@ export function buildFeasibilityReport({
         t("Raw material buffer (months)", "Hammadde tampon stoku (ay)"),
         toFiniteNumber(settings.rawMaterialBufferMonths),
       ],
-      [t("COGS inflation % / year", "SMM enflasyonu % / yıl"), toFiniteNumber(settings.cogsInflationAnnualPercent)],
+      [
+        t("Production cost inflation % / year", "Üretim maliyeti enflasyonu % / yıl"),
+        toFiniteNumber(settings.cogsInflationAnnualPercent),
+      ],
       [
         t("Overhead inflation % / year", "Genel gider enflasyonu % / yıl"),
         toFiniteNumber(settings.opexInflationAnnualPercent),

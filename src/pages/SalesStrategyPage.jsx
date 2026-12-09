@@ -70,8 +70,9 @@ export default function SalesStrategyPage() {
       remaining: monthlyProduced - plannedSales,
     };
   };
-  const totalReadyUnits = operationsWorkspace.products.reduce(
-    (total, product) => total + Math.max(0, getProductAvailability(product.id).remaining),
+  // Monthly units the channel plans ask for beyond what production can make.
+  const totalCapacityShortfall = operationsWorkspace.products.reduce(
+    (total, product) => total + Math.max(0, -getProductAvailability(product.id).remaining),
     0,
   );
   const totalMonthlyCommission = salesStrategy.channels.reduce((total, channel) => {
@@ -336,7 +337,7 @@ export default function SalesStrategyPage() {
       field: "unitSalesPrice",
       info: copy(
         "Optional channel-specific TRY price. If empty, finance uses the selected product price.",
-        "Opsiyonel kanala özel TL satış fiyatı. Boş bırakılırsa finans seçili ürün fiyatını kullanır.",
+        "İsteğe bağlı: bu kanala özel TL satış fiyatı. Boş bırakılırsa ürünün fiyatı kullanılır.",
       ),
       label: copy("Channel Unit Price (TRY)", "Kanal Birim Fiyatı (TL)"),
       min: 0,
@@ -380,16 +381,21 @@ export default function SalesStrategyPage() {
       copy("sum of channel quantities", "kanal adetleri toplamı"),
     ],
     [
-      copy("12M expected units", "12A beklenen adet"),
+      copy("Expected sales, 12 months", "12 ayda beklenen satış"),
       formatNumber(expectedAnnualSalesUnits),
       multiplierPeriod === "quarterly"
-        ? copy("channel plan x quarterly multipliers", "kanal planı x çeyreklik çarpanlar")
-        : copy("channel plan x monthly multipliers", "kanal planı x aylık çarpanlar"),
+        ? copy("units: channel plan x quarterly multipliers", "adet: kanal planı x çeyreklik çarpanlar")
+        : copy("units: channel plan x monthly multipliers", "adet: kanal planı x aylık çarpanlar"),
     ],
     [
-      copy("Ready to sell", "Satmaya hazır"),
-      formatNumber(totalReadyUnits),
-      copy("remaining after channel quantities", "kanal adetlerinden sonra kalan"),
+      copy("Monthly capacity shortfall", "Aylık kapasite açığı"),
+      formatNumber(totalCapacityShortfall),
+      totalCapacityShortfall > 0
+        ? copy(
+            "units a month the plan asks for but production cannot make",
+            "planın istediği ama üretimin yetişemediği aylık adet",
+          )
+        : copy("production covers every channel plan", "üretim her kanal planına yetiyor"),
     ],
     [
       copy("Monthly commission", "Aylık komisyon"),
@@ -402,9 +408,9 @@ export default function SalesStrategyPage() {
       copy("total planned marketing spend", "toplam planlanan pazarlama bütçesi"),
     ],
     [
-      copy("Average multiplier", "Ortalama çarpan"),
+      copy("Average sales multiplier", "Ortalama satış çarpanı"),
       `${formatNumber(averageMultiplier, 2)}x`,
-      copy("across 12 months", "12 ay genelinde"),
+      copy("1x = the plan as entered; 12-month average", "1x = girilen plan; 12 ay ortalaması"),
     ],
   ];
   const renderNumberField = (channel, field, required) => (
@@ -465,14 +471,14 @@ export default function SalesStrategyPage() {
               <span>{copy("Strategy readiness", "Strateji hazırlığı")}</span>
               <h2>
                 {salesReadinessPercent >= 75
-                  ? copy("Sales plan is model-ready", "Satış planı modele hazır")
+                  ? copy("Sales plan is ready for the calculation", "Satış planı hesaplamaya hazır")
                   : copy("Turn channels into a usable forecast", "Kanalları kullanılabilir tahmine çevirin")}
               </h2>
             </div>
             <div className="badge-row">
               {salesReadinessItems.map((item) => (
                 <span className={`badge badge-${item.done ? "feasible" : "neutral"}`} key={item.label}>
-                  {item.label}: {item.done ? copy("Ready", "Hazır") : copy("Needed", "Gerekli")}
+                  {item.label}: {item.done ? copy("Ready", "Hazır") : copy("Missing", "Eksik")}
                 </span>
               ))}
             </div>
@@ -636,9 +642,11 @@ export default function SalesStrategyPage() {
                         </strong>
                       </span>
                       <span>
-                        {copy("Ready to sell remaining", "Satmaya hazır kalan")}
+                        {availability.remaining >= 0
+                          ? copy("Unused capacity", "Boşta kalan kapasite")
+                          : copy("Plan above capacity", "Kapasiteyi aşan plan")}
                         <strong>
-                          {formatQuantity(Math.max(0, availability.remaining), unit)} {unit}
+                          {formatQuantity(Math.abs(availability.remaining), unit)} {unit}
                         </strong>
                       </span>
                       {channelType && (
