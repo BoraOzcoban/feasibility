@@ -5,6 +5,7 @@ import {
   buildFinancialFeasibilityModel,
   calculateInternalRateOfReturn,
   calculateNetPresentValue,
+  buildScenarioResult,
   buildSensitivityTable,
   calculatePlanDailyCost,
   evaluateFeasibilityDecision,
@@ -470,4 +471,48 @@ test("capacity is checked per product, and returns are not unmet demand", () => 
   assert.equal(model.summary.capacityBottleneck.name, "Drink");
   // 1,000 units a month cannot be made; the 10% returned were sold, not missed.
   approx(model.summary.unmetDemandUnits, 6 * 1000);
+});
+
+test("a variant with no changes reproduces the plan", () => {
+  const strategy = {
+    campaigns: [],
+    channels: [channel({ monthlySalesUnits: 3000 })],
+    company: { monthlyMultipliers: Array.from({ length: 12 }, () => 1) },
+  };
+  const ws = { ...workspace, activePlans: [{ id: "plan", product_id: "drink", result: planResult }] };
+  const plan = buildFinancialFeasibilityModel(
+    { ...emptyFinancialModel, extraCosts: [] },
+    strategy,
+    baseSettings,
+    ws,
+    "5y",
+  );
+  const variant = buildScenarioResult({ ...emptyFinancialModel, extraCosts: [] }, strategy, baseSettings, ws, {});
+
+  approx(variant.netPresentValue, plan.summary.netPresentValue);
+  approx(variant.netIncome, plan.summary.netIncome);
+  assert.equal(variant.cashSeries.length, 60);
+});
+
+test("variant levers: capacity, fixed costs and extra marketing", () => {
+  const strategy = {
+    campaigns: [],
+    channels: [channel({ monthlySalesUnits: 3000 })],
+    company: { monthlyMultipliers: Array.from({ length: 12 }, () => 1) },
+  };
+  const ws = { ...workspace, activePlans: [{ id: "plan", product_id: "drink", result: planResult }] };
+  const base = { ...emptyFinancialModel, extraCosts: [{ amount: 10000, costType: "recurring", name: "Rent" }] };
+  const run = (parameters) =>
+    buildFinancialFeasibilityModel(base, strategy, { ...baseSettings, sensitivity: parameters }, ws, "6m");
+
+  // Capacity 2,000 a month against demand 3,000: +50% capacity removes the shortage.
+  approx(run({}).summary.unmetDemandUnits, 6 * 1000);
+  approx(run({ capacity: 1.5 }).summary.unmetDemandUnits, 0);
+  // Pre-tax effect of overhead +50% and 1,000 TRY a month of extra marketing.
+  const plain = run({}).trendRows.reduce((total, row) => total + row.profitBeforeTax, 0);
+  const costly = run({ extraMarketing: 1000, overhead: 1.5 }).trendRows.reduce(
+    (total, row) => total + row.profitBeforeTax,
+    0,
+  );
+  approx(plain - costly, 6 * (5000 + 1000), 1e-3);
 });

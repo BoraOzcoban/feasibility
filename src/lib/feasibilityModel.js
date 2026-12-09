@@ -624,10 +624,15 @@ function getCollectionDelayMonths(days) {
 
 // Allocates the month's sellable stock to channels in their listed order.
 // Multipliers for sensitivity runs; 1 = the user's plan.
+// capacity scales every plan's output (more or fewer shifts), overhead the
+// recurring extra costs; extraMarketing is added spend per month in TRY.
 function getSensitivity(settings = {}) {
   const sensitivity = settings.sensitivity || {};
   return {
+    capacity: Math.max(0, toFiniteNumber(sensitivity.capacity, 1)),
     cost: Math.max(0, toFiniteNumber(sensitivity.cost, 1)),
+    extraMarketing: Math.max(0, toFiniteNumber(sensitivity.extraMarketing, 0)),
+    overhead: Math.max(0, toFiniteNumber(sensitivity.overhead, 1)),
     price: Math.max(0, toFiniteNumber(sensitivity.price, 1)),
     volume: Math.max(0, toFiniteNumber(sensitivity.volume, 1)),
   };
@@ -805,7 +810,8 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
   const initialCash = Math.max(0, toFiniteNumber(settings.initialCash));
   const usefulLifeYears = Math.max(1, toFiniteNumber(settings.assetUsefulLifeYears, DEFAULT_ASSET_USEFUL_LIFE_YEARS));
   const costProfile = buildProductionCostProfile(activePlans, operationsWorkspace, settings);
-  const costSensitivity = getSensitivity(settings).cost;
+  const scenarioLevers = getSensitivity(settings);
+  const costSensitivity = scenarioLevers.cost;
   const dailyProduced = costProfile.dailyProduced;
   const unitMaterialCost = costProfile.unit.material * costSensitivity;
   const unitWorkforceCost = costProfile.unit.labor * costSensitivity;
@@ -1003,7 +1009,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
     let producedUnits = 0;
     let idleLaborCost = 0;
     costProfile.products.forEach((product, productId) => {
-      const capacityUnits = product.dailyOutput * workingDaysPerMonth * capacityScale;
+      const capacityUnits = product.dailyOutput * workingDaysPerMonth * capacityScale * scenarioLevers.capacity;
       const productStock = stock.get(productId);
       const neededUnits = Math.max(0, (demandByProduct.get(productId) || 0) - productStock.units);
       const units = Math.min(capacityUnits, neededUnits);
@@ -1064,8 +1070,8 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
     });
 
     // 3. Operating expenses.
-    const overheadCost = extraRecurringCost * overheadMultiplier;
-    const marketingCost = campaignSchedule[index] || 0;
+    const overheadCost = extraRecurringCost * overheadMultiplier * scenarioLevers.overhead;
+    const marketingCost = (campaignSchedule[index] || 0) + scenarioLevers.extraMarketing;
     const initialExpense = index === 0 ? extraInitialCost : 0;
     const depreciation = Math.min(monthlyDepreciation, Math.max(0, capitalExpenditure - accumulatedDepreciation));
     accumulatedDepreciation += depreciation;
@@ -1299,7 +1305,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
   );
   const netPresentValue = calculateNetPresentValue(valuationFlows, discountRateAnnualPercent);
   const internalRateOfReturn = calculateInternalRateOfReturn(valuationFlows);
-  const productionCapacityUnits = dailyProduced * workingDaysPerMonth * monthCount;
+  const productionCapacityUnits = dailyProduced * workingDaysPerMonth * monthCount * scenarioLevers.capacity;
   // Capacity is specific to a product, so the check is the tightest product:
   // its demand over its capacity. null when something is sold that no plan makes.
   let capacityUtilization = 0;
@@ -1574,4 +1580,49 @@ export function buildSensitivityTable(baseModel, salesStrategy, settingsInput, o
       return { ...item, ...result, netPresentValueChange: result.netPresentValue - base.netPresentValue };
     }),
   ];
+}
+
+// A saved simulation variant is a set of changes to the plan, in percent
+// (and TRY per month for extra marketing). Missing or blank values mean "no change".
+export const scenarioLeverFields = [
+  "demandChange",
+  "priceChange",
+  "costChange",
+  "fixedCostChange",
+  "capacityChange",
+  "marketingBudget",
+];
+
+export function getScenarioLevers(parameters = {}) {
+  const percent = (field) => 1 + toFiniteNumber(parameters[field]) / 100;
+  return {
+    capacity: percent("capacityChange"),
+    cost: percent("costChange"),
+    extraMarketing: Math.max(0, toFiniteNumber(parameters.marketingBudget)),
+    overhead: percent("fixedCostChange"),
+    price: percent("priceChange"),
+    volume: percent("demandChange"),
+  };
+}
+
+// Runs the full 5-year model with a variant's changes and returns what the
+// scenario comparison shows, including cumulative cash for the chart.
+export function buildScenarioResult(baseModel, salesStrategy, settingsInput, operationsWorkspace, parameters = {}) {
+  const model = buildFinancialFeasibilityModel(
+    baseModel,
+    salesStrategy,
+    { ...settingsInput, sensitivity: getScenarioLevers(parameters) },
+    operationsWorkspace,
+    "5y",
+  );
+  const { summary } = model;
+  return {
+    cashSeries: (model.trendRows || []).map((row) => row.cashBalance),
+    decision: evaluateFeasibilityDecision(summary).status,
+    lowestCashBalance: summary.lowestCashBalance,
+    netIncome: summary.netIncome,
+    netPresentValue: summary.netPresentValue,
+    paybackMonth: summary.paybackMonth,
+    salesRevenue: summary.salesRevenue,
+  };
 }
