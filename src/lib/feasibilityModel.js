@@ -919,6 +919,10 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
       { units: 0, value: { energy: 0, labor: 0, material: 0 } },
     ]),
   );
+  // Per product over the horizon: what the plan could make and what was made.
+  const productUsage = new Map(
+    Array.from(costProfile.products.keys()).map((productId) => [productId, { capacityUnits: 0, producedUnits: 0 }]),
+  );
   const paidInCapital = initialCash + investmentGrantAmount;
   let cashBalance = initialCash + initialLoanFunding + investmentGrantAmount - capitalExpenditure;
   let accumulatedDepreciation = 0;
@@ -994,6 +998,9 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
       const productStock = stock.get(productId);
       const neededUnits = Math.max(0, (demandByProduct.get(productId) || 0) - productStock.units);
       const units = Math.min(capacityUnits, neededUnits);
+      const usage = productUsage.get(productId);
+      usage.capacityUnits += capacityUnits;
+      usage.producedUnits += units;
       producedUnits += units;
       productStock.units += units;
       idleLaborCost += (capacityUnits - units) * product.unit.labor * multipliers.labor * costSensitivity;
@@ -1289,6 +1296,22 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
       : totals.forecastSalesUnits > 0
         ? null
         : 0;
+  // Plans that sit mostly idle: under half their capacity used over the horizon.
+  const channelProductIds = new Set(
+    (Array.isArray(salesStrategy.channels) ? salesStrategy.channels : [])
+      .map((channel) => channel.productId || channel.product_id)
+      .filter(Boolean),
+  );
+  const underusedProducts = Array.from(productUsage.entries())
+    .filter(([, usage]) => usage.capacityUnits > 0 && usage.producedUnits < usage.capacityUnits * 0.5)
+    .map(([productId, usage]) => ({
+      capacityUnits: usage.capacityUnits,
+      hasSalesChannel: channelProductIds.has(productId),
+      name: productMap.get(productId)?.name || productId,
+      producedUnits: usage.producedUnits,
+      productId,
+      utilization: usage.producedUnits / usage.capacityUnits,
+    }));
   const maxChartValue = Math.max(1, ...rows.map((row) => Math.max(row.salesRevenue, row.totalCost, row.netIncome, 0)));
   const getPath = (field) =>
     rows
@@ -1467,6 +1490,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
       unitMaterialCost,
       unitProductionCost,
       unitWorkforceCost,
+      underusedProducts,
       unsoldInventoryUnits: toFiniteNumber(lastRow.inventoryUnits),
       vatPayable: totals.vatPayable,
       weightedPaymentDelayDays: calculateChannelMonth(

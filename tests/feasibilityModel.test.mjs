@@ -229,6 +229,14 @@ test("a product nobody sells is not produced, but its shift is still paid", () =
   approx(first.inventoryUnits, 0);
   assert.ok(first.idleLaborCost > 0);
   approx(first.netIncome, -first.idleLaborCost - first.depreciation - first.overheadCost);
+  assert.deepEqual(
+    model.summary.underusedProducts.map(({ hasSalesChannel, name, producedUnits }) => ({
+      hasSalesChannel,
+      name,
+      producedUnits,
+    })),
+    [{ hasSalesChannel: false, name: "Drink", producedUnits: 0 }],
+  );
 });
 
 test("losses from earlier years reduce later income tax", () => {

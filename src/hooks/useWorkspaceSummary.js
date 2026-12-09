@@ -524,14 +524,26 @@ export function useWorkspaceSummary({
         title: copy("Capacity gap", "Kapasite açığı"),
       },
     hasFinancialSourceData &&
-      financialSummary.unsoldInventoryUnits > 0 && {
-        action: copy("Balance output", "Çıktıyı dengele"),
-        detail: `${formatNumber(financialSummary.unsoldInventoryUnits)} ${copy("units remain unsold in the selected horizon.", "adet seçilen ufukta satılmadan kalıyor.")}`,
+      (financialSummary.underusedProducts || []).length > 0 && {
+        action: copy("Review sales or process plans", "Satışı veya süreç planını gözden geçir"),
+        detail: (financialSummary.underusedProducts || [])
+          .map((product) =>
+            product.hasSalesChannel
+              ? copy(
+                  `${product.name}: only ${Math.round(product.utilization * 100)}% of its capacity is used`,
+                  `${product.name}: kapasitesinin yalnızca %${Math.round(product.utilization * 100)}'i kullanılıyor`,
+                )
+              : copy(
+                  `${product.name}: has a process plan but no sales channel, so its shift is paid without producing`,
+                  `${product.name}: süreç planı var ama satış kanalı yok; vardiya ücreti üretim olmadan ödeniyor`,
+                ),
+          )
+          .join(" · "),
         path: "/sales-strategy",
         priority: dashboardRiskPriority.medium,
         severity: copy("Medium", "Orta"),
         tone: "risk-medium",
-        title: copy("Inventory risk", "Stok riski"),
+        title: copy("Unused production capacity", "Kullanılmayan üretim kapasitesi"),
       },
     hasFinancialSourceData &&
       monthlyNet <= 0 && {
