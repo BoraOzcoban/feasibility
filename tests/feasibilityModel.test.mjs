@@ -443,3 +443,31 @@ test("sensitivity moves one lever at a time through the full model", () => {
   );
   approx(priceModel.summary.salesRevenue, buildFinancialFeasibilityModel(...args).summary.salesRevenue * 0.9, 1e-6);
 });
+
+test("capacity is checked per product, and returns are not unmet demand", () => {
+  // Drink: capacity 2,000 a month, demand 3,000 with 10% returns.
+  // Juice: same plan, nothing sold. Together the plans could make 4,000.
+  const model = buildFinancialFeasibilityModel(
+    { ...emptyFinancialModel, extraCosts: [] },
+    {
+      campaigns: [],
+      channels: [channel({ monthlySalesUnits: 3000, returnRatePercent: 10 })],
+      company: { monthlyMultipliers: Array.from({ length: 12 }, () => 1) },
+    },
+    baseSettings,
+    {
+      ...workspace,
+      products: [...workspace.products, { id: "juice", name: "Juice", price: 40 }],
+      activePlans: [
+        { id: "drink-plan", product_id: "drink", result: planResult },
+        { id: "juice-plan", product_id: "juice", result: planResult },
+      ],
+    },
+    "6m",
+  );
+
+  approx(model.summary.capacityUtilization, 1.5);
+  assert.equal(model.summary.capacityBottleneck.name, "Drink");
+  // 1,000 units a month cannot be made; the 10% returned were sold, not missed.
+  approx(model.summary.unmetDemandUnits, 6 * 1000);
+});

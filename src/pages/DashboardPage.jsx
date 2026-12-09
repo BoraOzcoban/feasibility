@@ -24,9 +24,9 @@ export default function DashboardPage() {
     feasibilityVerdict,
     form,
     goTo,
-    handleDashboardProductChange,
     hasFinancialSourceData,
     operationsWorkspace,
+    setDashboardProductScope,
   } = useAppContext();
 
   const status = feasibilityVerdict.status;
@@ -47,8 +47,9 @@ export default function DashboardPage() {
               <span>{copy("Product", "Ürün")}</span>
               <select
                 value={dashboardSelectedProductId || ""}
-                onChange={(event) => handleDashboardProductChange(event.target.value)}
+                onChange={(event) => setDashboardProductScope(event.target.value)}
               >
+                <option value="">{copy("All products (whole business)", "Tüm ürünler (işletmenin tamamı)")}</option>
                 {products.map((product) => (
                   <option value={product.id} key={product.id}>
                     {product.name || product.product_code || copy("Unnamed product", "İsimsiz ürün")}

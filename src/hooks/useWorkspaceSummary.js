@@ -26,6 +26,9 @@ export function useWorkspaceSummary({
   salesStrategy,
 }) {
   const [reportsTab, setReportsTab] = useState("all");
+  // "" = the whole business; a product id narrows the dashboard to that product.
+  const [dashboardProductScope, setDashboardProductScope] = useState("");
+  const allProductsLabel = copy("All products (whole business)", "Tüm ürünler (işletmenin tamamı)");
 
   // Decision text and KPIs for a 5-year model summary; the dashboard and the
   // report both use it so they never disagree.
@@ -52,10 +55,13 @@ export function useWorkspaceSummary({
         ),
       failedChecks.has("capacity") &&
         (summary.capacityUtilization === null
-          ? copy("There is demand but no production capacity.", "Talep var ama üretim kapasitesi yok.")
+          ? copy(
+              `${summary.capacityBottleneck?.name || "A product"} is sold but no process plan produces it.`,
+              `${summary.capacityBottleneck?.name || "Bir ürün"} satılıyor ama onu üreten bir süreç planı yok.`,
+            )
           : copy(
-              `Demand is ${formatNumber(summary.capacityUtilization * 100)}% of capacity: some sales cannot be produced.`,
-              `Talep kapasitenin %${formatNumber(summary.capacityUtilization * 100)}'i: satışların bir kısmı üretilemiyor.`,
+              `${summary.capacityBottleneck?.name || "Demand"}: demand is ${formatNumber(summary.capacityUtilization * 100)}% of capacity, so some sales cannot be produced.`,
+              `${summary.capacityBottleneck?.name || "Talep"}: talep kapasitenin %${formatNumber(summary.capacityUtilization * 100)}'i, satışların bir kısmı üretilemiyor.`,
             )),
     ].filter(Boolean);
     const verdictByStatus = {
@@ -115,7 +121,12 @@ export function useWorkspaceSummary({
         value: formatLira(summary.netPresentValue),
       },
       {
-        detail: copy("5-year demand / production capacity", "5 yıllık talep / üretim kapasitesi"),
+        detail: summary.capacityBottleneck
+          ? copy(
+              `tightest product: ${summary.capacityBottleneck.name}`,
+              `en sıkışık ürün: ${summary.capacityBottleneck.name}`,
+            )
+          : copy("5-year demand / production capacity", "5 yıllık talep / üretim kapasitesi"),
         key: "capacity",
         label: copy("Capacity use", "Kapasite kullanımı"),
         value: summary.capacityUtilization === null ? "-" : `${formatNumber(summary.capacityUtilization * 100)}%`,
@@ -154,7 +165,8 @@ export function useWorkspaceSummary({
       companyName: dashboardCompanyName,
       model: exportModel,
       operationsWorkspace: operationsWorkspaceForFinance,
-      productName: dashboardProductName,
+      // The export always covers the whole business.
+      productName: allProductsLabel,
       risks: dashboardRiskRows.map((risk) => ({ detail: risk.detail, title: risk.title })),
       salesStrategy,
       sensitivity: buildSensitivityTable(
@@ -184,7 +196,8 @@ export function useWorkspaceSummary({
     }
   }
 
-  const dashboardSelectedProduct = operationsWorkspace.product || operationsWorkspace.products[0] || null;
+  const dashboardSelectedProduct =
+    operationsWorkspace.products.find((product) => product.id === dashboardProductScope) || null;
   const dashboardSelectedProductId = dashboardSelectedProduct?.id || "";
 
   const dashboardScopedActivePlans = dashboardSelectedProductId
@@ -246,7 +259,6 @@ export function useWorkspaceSummary({
   const financialMonthCount = getProjectionMonthCount(financialHorizon);
   const currentOperationPlans = getCurrentOperationPlans(dashboardOperationsWorkspace);
   const activePlanResults = currentOperationPlans.map((plan) => plan.result || {}).filter(hasViablePlanResult);
-  const dashboardProductName = dashboardSelectedProduct?.name || copy("Product input needed", "Ürün girdisi gerekli");
   const dashboardCompanyName = currentProfile?.company?.name || currentProfile?.company_id || "Atera";
 
   const hasOperationData = Boolean(
@@ -275,7 +287,9 @@ export function useWorkspaceSummary({
 
   const dashboardProductSelectLabel = dashboardSelectedProduct
     ? dashboardSelectedProduct.name || dashboardSelectedProduct.product_code || copy("Unnamed product", "İsimsiz ürün")
-    : copy("No products yet", "Henüz ürün yok");
+    : operationsWorkspace.products.length
+      ? allProductsLabel
+      : copy("No products yet", "Henüz ürün yok");
 
   const reportTabs = [
     {
@@ -405,7 +419,7 @@ export function useWorkspaceSummary({
   const missingFeasibilityItem = feasibilityChecklist.find((item) => !item.done);
 
   const unmetForecastUnits = hasFinancialSourceData
-    ? Math.max(0, toFiniteNumber(financialSummary.forecastSalesUnits) - toFiniteNumber(financialSummary.netSoldUnits))
+    ? Math.max(0, toFiniteNumber(financialSummary.unmetDemandUnits))
     : 0;
 
   const { kpis: decisionKpis, verdict: decisionVerdict } = describeFeasibilityDecision(decisionSummary);
@@ -584,7 +598,9 @@ export function useWorkspaceSummary({
     dashboardProductSelectLabel,
     dashboardRiskPriority,
     dashboardRiskRows,
+    dashboardProductScope,
     dashboardSelectedProductId,
+    setDashboardProductScope,
     decisionBasis,
     decisionKpis,
     downloadReport,

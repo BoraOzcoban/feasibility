@@ -921,7 +921,10 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
   );
   // Per product over the horizon: what the plan could make and what was made.
   const productUsage = new Map(
-    Array.from(costProfile.products.keys()).map((productId) => [productId, { capacityUnits: 0, producedUnits: 0 }]),
+    Array.from(costProfile.products.keys()).map((productId) => [
+      productId,
+      { capacityUnits: 0, demandUnits: 0, producedUnits: 0 },
+    ]),
   );
   const paidInCapital = initialCash + investmentGrantAmount;
   let cashBalance = initialCash + initialLoanFunding + investmentGrantAmount - capitalExpenditure;
@@ -942,6 +945,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
   let breakEvenMonth = null;
   let paybackMonth = null;
   let peakWorkingCapital = 0;
+  let unmetDemandUnits = 0;
   const rows = [];
   const totals = {
     cashFlow: 0,
@@ -990,6 +994,11 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
     // Materials and energy scale with output; the workforce shift is paid in
     // full, and the part of it no unit used is expensed as idle capacity.
     const demandByProduct = getMonthlyDemandByProduct(salesStrategy, index, settings);
+    demandByProduct.forEach((units, productId) => {
+      const usage = productUsage.get(productId) || { capacityUnits: 0, demandUnits: 0, producedUnits: 0 };
+      usage.demandUnits += units;
+      productUsage.set(productId, usage);
+    });
     const productionSpend = { energy: 0, labor: 0, material: 0 };
     let producedUnits = 0;
     let idleLaborCost = 0;
@@ -1032,6 +1041,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
     channelResults.forEach((channel) => {
       const productStock = stock.get(channel.productId);
       forecastUnits += channel.desiredUnits;
+      unmetDemandUnits += Math.max(0, channel.desiredUnits - channel.shippedUnits);
       netSales += channel.netSales;
       channelCost += channel.channelCost;
       discountCost += channel.discountCost;
@@ -1290,12 +1300,24 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
   const netPresentValue = calculateNetPresentValue(valuationFlows, discountRateAnnualPercent);
   const internalRateOfReturn = calculateInternalRateOfReturn(valuationFlows);
   const productionCapacityUnits = dailyProduced * workingDaysPerMonth * monthCount;
-  const capacityUtilization =
-    productionCapacityUnits > 0
-      ? totals.forecastSalesUnits / productionCapacityUnits
-      : totals.forecastSalesUnits > 0
-        ? null
-        : 0;
+  // Capacity is specific to a product, so the check is the tightest product:
+  // its demand over its capacity. null when something is sold that no plan makes.
+  let capacityUtilization = 0;
+  let capacityBottleneck = null;
+  productUsage.forEach((usage, productId) => {
+    if (usage.demandUnits <= 0 || capacityUtilization === null) return;
+    const name = productMap.get(productId)?.name || productId;
+    if (usage.capacityUnits <= 0) {
+      capacityUtilization = null;
+      capacityBottleneck = { name, utilization: null };
+      return;
+    }
+    const utilization = usage.demandUnits / usage.capacityUnits;
+    if (utilization > capacityUtilization) {
+      capacityUtilization = utilization;
+      capacityBottleneck = { name, utilization };
+    }
+  });
   // Plans that sit mostly idle: under half their capacity used over the horizon.
   const channelProductIds = new Set(
     (Array.isArray(salesStrategy.channels) ? salesStrategy.channels : [])
@@ -1435,6 +1457,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
       assetUsefulLifeYears: usefulLifeYears,
       averageNetPrice,
       breakEvenMonth,
+      capacityBottleneck,
       capacityUtilization,
       cashRunwayMonths,
       channelCost: totals.channelCost,
@@ -1491,6 +1514,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
       unitProductionCost,
       unitWorkforceCost,
       underusedProducts,
+      unmetDemandUnits,
       unsoldInventoryUnits: toFiniteNumber(lastRow.inventoryUnits),
       vatPayable: totals.vatPayable,
       weightedPaymentDelayDays: calculateChannelMonth(
