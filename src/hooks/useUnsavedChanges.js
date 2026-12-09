@@ -90,7 +90,9 @@ export function useUnsavedChanges({
   // recorded as it is whenever nothing is loading, so its edits count from then on.
   useEffect(() => {
     if (!session) {
-      setSavedSnapshots({});
+      // Keep the same object when already empty: a new {} would change
+      // savedSnapshots, re-run this effect and loop forever while signed out.
+      setSavedSnapshots((current) => (Object.keys(current).length ? {} : current));
       return;
     }
     if (operationsLoading || financialLoading || salesLoading || simulationLoading) return;
