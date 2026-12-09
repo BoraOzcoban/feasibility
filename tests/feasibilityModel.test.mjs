@@ -516,3 +516,28 @@ test("variant levers: capacity, fixed costs and extra marketing", () => {
   );
   approx(plain - costly, 6 * (5000 + 1000), 1e-3);
 });
+
+test("the summary's cost lines add up to net profit", () => {
+  const model = runModel({
+    channels: [channel({ commissionPercent: 5, monthlySalesUnits: 1500 })],
+    campaigns: [{ budget: 6000, durationDays: 60 }],
+    extraCosts: [
+      { amount: 20000, costType: "initial", name: "Set-up" },
+      { amount: 3000, costType: "recurring", name: "Rent" },
+    ],
+  });
+  const s = model.summary;
+  const costs =
+    s.materialCost +
+    s.workforceCost +
+    s.idleLaborCost +
+    s.electricityCost +
+    s.otherProductionCost +
+    s.expiredWriteOffCost +
+    s.channelCost +
+    s.marketingCost +
+    s.overheadCost +
+    s.incomeTax +
+    s.loanInterest;
+  approx(s.salesRevenue - costs, s.netIncome, 1e-3);
+});

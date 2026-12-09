@@ -1540,6 +1540,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
         workingDaysPerMonth,
         settings,
       ).weightedPaymentDelayDays,
+      workforceCost: totals.workforceCost,
       workingCapitalRequirement: peakWorkingCapital,
       workingDaysPerMonth,
     },
