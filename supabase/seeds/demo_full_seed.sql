@@ -655,25 +655,12 @@ begin
         'Current Situation',
         '/simulation/current-situation',
         jsonb_build_object(
-          'salesUnits', 21600,
-          'unitSalesPrice', 100,
-          'productionUnits', 22000,
-          'timeHorizonMonths', 12,
-          'priceChange', 0,
           'demandChange', 0,
-          'campaignLift', 4,
-          'productionEfficiency', 6,
-          'competitorPressure', 7,
-          'volatility', 13,
-          'costVolatility', 9,
-          'fixedCost', 221500,
-          'marketingBudget', 185000,
-          'variableCostRatio', 36,
-          'discountPercent', 4,
-          'returnRatePercent', 2.1,
-          'spoilagePercent', 1.8,
-          'simulationAlgorithm', 'fbm_with_tendency',
-          'simulationCount', 5000
+          'priceChange', 0,
+          'costChange', 0,
+          'fixedCostChange', 0,
+          'capacityChange', 0,
+          'marketingBudget', 0
         )
       ),
       (
@@ -683,25 +670,12 @@ begin
         'Growth Case',
         '/simulation/demo-growth-case',
         jsonb_build_object(
-          'salesUnits', 28600,
-          'unitSalesPrice', 106,
-          'productionUnits', 29000,
-          'timeHorizonMonths', 18,
-          'priceChange', 6,
           'demandChange', 18,
-          'campaignLift', 12,
-          'productionEfficiency', 10,
-          'competitorPressure', 5,
-          'volatility', 16,
-          'costVolatility', 11,
-          'fixedCost', 246000,
-          'marketingBudget', 260000,
-          'variableCostRatio', 34,
-          'discountPercent', 5,
-          'returnRatePercent', 2.5,
-          'spoilagePercent', 1.6,
-          'simulationAlgorithm', 'fbm_with_tendency',
-          'simulationCount', 8000
+          'priceChange', 6,
+          'costChange', 0,
+          'fixedCostChange', 0,
+          'capacityChange', 30,
+          'marketingBudget', 75000
         )
       ),
       (
@@ -711,25 +685,12 @@ begin
         'Risk Case',
         '/simulation/demo-risk-case',
         jsonb_build_object(
-          'salesUnits', 16800,
-          'unitSalesPrice', 96,
-          'productionUnits', 18000,
-          'timeHorizonMonths', 12,
-          'priceChange', -4,
           'demandChange', -14,
-          'campaignLift', 2,
-          'productionEfficiency', 2,
-          'competitorPressure', 18,
-          'volatility', 24,
-          'costVolatility', 18,
-          'fixedCost', 221500,
-          'marketingBudget', 95000,
-          'variableCostRatio', 41,
-          'discountPercent', 8,
-          'returnRatePercent', 4.5,
-          'spoilagePercent', 3.2,
-          'simulationAlgorithm', 'fbm_with_tendency',
-          'simulationCount', 5000
+          'priceChange', -4,
+          'costChange', 8,
+          'fixedCostChange', 0,
+          'capacityChange', 0,
+          'marketingBudget', 0
         )
       )
     on conflict (company_id, id) do update set

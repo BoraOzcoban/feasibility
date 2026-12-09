@@ -73,7 +73,7 @@ test("an optional expense can be added and deleted", async ({ page }) => {
   await page.goto("/financial-modelling/girdiler");
   await page.getByLabel("Opsiyonel gider adı").fill(name);
   await page.getByLabel("Tutar").fill("1500");
-  await page.getByRole("button", { name: "Opsiyonel Gider Ekle" }).click();
+  await page.getByRole("button", { name: "Gider Ekle" }).click();
   await expect(statusMessage(page)).toHaveText("Ek finansal gider kaydedildi.");
 
   await rowNamed(page, name).locator(".table-delete-button").click();

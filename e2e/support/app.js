@@ -56,8 +56,8 @@ export const signedInRoutes = [
   ["/financial-modelling/girdiler", "Girdiler"],
   ["/financial-modelling/krediler", "Krediler"],
   ["/financial-modelling/analiz", "Maliyet & Getiri Analizi"],
-  ["/simulation/current-situation", "Mevcut Durum"],
+  ["/simulation/current-situation", "Mevcut plan"],
   ["/reports", "Rapor İndirme"],
   ["/reports/print/full", "Atera"],
-  ["/authorization", "Yetkilendirme Sayfası"],
+  ["/authorization", "Yetkilendirme"],
 ];

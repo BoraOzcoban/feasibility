@@ -138,7 +138,7 @@ export default function DashboardLayout({ activePage, children }) {
                             onClick={() => goTo(variant.path)}
                           >
                             {variant.id === "current-situation"
-                              ? copy("Current Situation", "Mevcut Durum")
+                              ? copy("Current plan", "Mevcut plan")
                               : variant.name || variant.label}
                           </button>
                           {variant.id !== "current-situation" && (

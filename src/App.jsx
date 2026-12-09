@@ -176,14 +176,10 @@ function App() {
   } = usePlanning({
     copy,
     currentProfile,
-    financialHorizon,
-    financialModel,
-    financialSettingsForModel,
     goTo,
     labels,
     markWorkspaceSnapshotClean,
     operationsWorkspace,
-    operationsWorkspaceForFinance,
     routePath,
   });
 
