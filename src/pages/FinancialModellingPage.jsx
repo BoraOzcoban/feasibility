@@ -1163,8 +1163,15 @@ export default function FinancialModellingPage() {
     const electricityCost = sum("electricityCost");
     const otherProductionCost = sum("otherProductionCost");
     const writeOffCost = sum("writeOffCost");
+    const idleLaborCost = sum("idleLaborCost");
     const grossProfit =
-      salesRevenue - materialCost - workforceCost - electricityCost - otherProductionCost - writeOffCost;
+      salesRevenue -
+      materialCost -
+      workforceCost -
+      idleLaborCost -
+      electricityCost -
+      otherProductionCost -
+      writeOffCost;
     const netIncome = sum("netIncome");
     const sellingCost = sum("sellingCost");
     const overheadCost = sum("overheadCost");
@@ -1186,6 +1193,7 @@ export default function FinancialModellingPage() {
       endingCash: toFiniteNumber(lastRow.cashBalance),
       grossMargin: salesRevenue ? (grossProfit / salesRevenue) * 100 : 0,
       grossProfit,
+      idleLaborCost,
       incomeTax: sum("incomeTax"),
       label:
         financialStatementPeriod === "monthly"
@@ -1241,6 +1249,17 @@ export default function FinancialModellingPage() {
       label: copy("Labor", "İşçilik"),
       tone: "cost",
       value: (period) => period.workforceCost,
+    },
+    {
+      detail: copy(
+        "Shift hours paid while there was no demand to produce for",
+        "Talep olmadığı için üretimde kullanılmayan vardiya saatlerinin ücreti",
+      ),
+      format: "money",
+      id: "idleLaborCost",
+      label: copy("Unused Capacity Labor", "Kullanılmayan Kapasite İşçiliği"),
+      tone: "cost",
+      value: (period) => period.idleLaborCost,
     },
     {
       detail: copy("Energy cost from operations", "Operasyonlardan gelen enerji maliyeti"),

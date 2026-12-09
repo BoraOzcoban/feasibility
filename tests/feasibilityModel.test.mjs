@@ -200,18 +200,35 @@ test("VAT never reaches the income statement", () => {
   assert.ok(withVat.summary.vatPayable > 0);
 });
 
-test("unsold units stay in stock and are sold in later months", () => {
-  // 2,000 units are produced each month; demand is 1,000 then 3,000.
+test("production follows demand and capacity caps what can be sold", () => {
+  // Capacity is 2,000 units a month; demand is 1,000 then 3,000.
   const model = runModel({
     channels: [channel({ monthlySalesUnits: 1000, seasonalityCurve: [1, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] })],
     horizon: "6m",
   });
+  const [first, second] = model.trendRows;
 
-  approx(model.trendRows[0].netSoldUnits, 1000);
-  approx(model.trendRows[0].inventoryUnits, 1000);
-  approx(model.trendRows[1].netSoldUnits, 3000);
-  approx(model.trendRows[1].inventoryUnits, 0);
-  approx(model.trendRows[1].materialCost, 3000 * 6);
+  approx(first.producedUnits, 1000);
+  approx(first.netSoldUnits, 1000);
+  approx(first.inventoryUnits, 0);
+  // Half the shift had nothing to make: its pay is expensed, not stocked.
+  approx(first.idleLaborCost, first.workforceCost);
+
+  approx(second.producedUnits, 2000);
+  approx(second.netSoldUnits, 2000);
+  approx(second.inventoryUnits, 0);
+  approx(second.idleLaborCost, 0);
+  approx(second.materialCost, 2000 * 6);
+});
+
+test("a product nobody sells is not produced, but its shift is still paid", () => {
+  const model = runModel({ channels: [], horizon: "6m" });
+  const [first] = model.trendRows;
+
+  approx(first.producedUnits, 0);
+  approx(first.inventoryUnits, 0);
+  assert.ok(first.idleLaborCost > 0);
+  approx(first.netIncome, -first.idleLaborCost - first.depreciation - first.overheadCost);
 });
 
 test("losses from earlier years reduce later income tax", () => {

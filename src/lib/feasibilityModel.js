@@ -633,6 +633,21 @@ function getSensitivity(settings = {}) {
   };
 }
 
+// Units each product's channels want this month (before returns), with the
+// same volume sensitivity the sales allocation uses.
+function getMonthlyDemandByProduct(salesStrategy, monthIndex, settings) {
+  const channels = Array.isArray(salesStrategy.channels) ? salesStrategy.channels : [];
+  const volume = getSensitivity(settings).volume;
+  const demand = new Map();
+  channels.forEach((channel) => {
+    const productId = channel.productId || channel.product_id || "";
+    if (!productId) return;
+    const units = getProjectedChannelSalesUnits(channel, monthIndex, salesStrategy) * volume;
+    demand.set(productId, (demand.get(productId) || 0) + units);
+  });
+  return demand;
+}
+
 function allocateChannelSales(monthIndex, salesStrategy, productMap, stockUnits, settings) {
   const channels = Array.isArray(salesStrategy.channels) ? salesStrategy.channels : [];
   const sensitivity = getSensitivity(settings);
@@ -933,6 +948,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
     expiredWriteOffCost: 0,
     expiredWriteOffUnits: 0,
     forecastSalesUnits: 0,
+    idleLaborCost: 0,
     incomeTax: 0,
     loanInterest: 0,
     loanPayment: 0,
@@ -965,14 +981,22 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
         ? initialCapacityUnits / plannedUnits
         : 1;
 
-    // 1. Production: costs go into finished-goods stock.
+    // 1. Production follows demand: each product makes what its channels will
+    // take this month, less what is already in stock, up to its capacity.
+    // Materials and energy scale with output; the workforce shift is paid in
+    // full, and the part of it no unit used is expensed as idle capacity.
+    const demandByProduct = getMonthlyDemandByProduct(salesStrategy, index, settings);
     const productionSpend = { energy: 0, labor: 0, material: 0 };
     let producedUnits = 0;
+    let idleLaborCost = 0;
     costProfile.products.forEach((product, productId) => {
-      const units = product.dailyOutput * workingDaysPerMonth * capacityScale;
+      const capacityUnits = product.dailyOutput * workingDaysPerMonth * capacityScale;
       const productStock = stock.get(productId);
+      const neededUnits = Math.max(0, (demandByProduct.get(productId) || 0) - productStock.units);
+      const units = Math.min(capacityUnits, neededUnits);
       producedUnits += units;
       productStock.units += units;
+      idleLaborCost += (capacityUnits - units) * product.unit.labor * multipliers.labor * costSensitivity;
       const productMultipliers = {
         ...multipliers,
         material:
@@ -1080,7 +1104,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
 
     // 6. Income tax on the year's profit, after losses carried from earlier years.
     const costOfSales = sumComponents(cogs);
-    const operatingExpenses = channelCost + marketingCost + overheadCost + initialExpense;
+    const operatingExpenses = channelCost + marketingCost + overheadCost + initialExpense + idleLaborCost;
     const profitBeforeTax =
       netSales - costOfSales - writeOffCost - depreciation - operatingExpenses - loanMonth.interest;
     yearToDateTaxableProfit += profitBeforeTax;
@@ -1117,6 +1141,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
     const operatingCashOut =
       supplierPayment +
       productionSpend.labor +
+      idleLaborCost +
       productionSpend.energy * (1 + expenseVatRate) +
       (overheadCost + marketingCost + channelCost + initialExpense + rawMaterialPurchase) * (1 + expenseVatRate) +
       vatPayment +
@@ -1166,6 +1191,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
     totals.expiredWriteOffCost += writeOffCost;
     totals.expiredWriteOffUnits += returnedUnits;
     totals.forecastSalesUnits += forecastUnits;
+    totals.idleLaborCost += idleLaborCost;
     totals.incomeTax += incomeTax;
     totals.loanInterest += loanMonth.interest;
     totals.loanPayment += loanMonth.payment;
@@ -1191,6 +1217,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
       equity,
       fixedAssets,
       forecastUnits,
+      idleLaborCost,
       incomeTax,
       initialExpense,
       inventoryUnits,
@@ -1277,6 +1304,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
     costStructure: [
       { amount: totals.materialCost, id: "materialCost", label: "Raw materials and packaging" },
       { amount: totals.workforceCost, id: "workforceCost", label: "Salaries and labor" },
+      { amount: totals.idleLaborCost, id: "idleLaborCost", label: "Idle capacity labor" },
       { amount: totals.electricityCost, id: "electricityCost", label: "Electricity" },
       { amount: totals.depreciation, id: "otherProductionCost", label: "Depreciation" },
       { amount: totals.expiredWriteOffCost, id: "writeOffCost", label: "Returns write-off" },
@@ -1303,6 +1331,13 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
         id: "workforceCost",
         kind: "cost",
         label: "Salaries and labor",
+      },
+      {
+        amount: totals.idleLaborCost,
+        costType: "recurring",
+        id: "idleLaborCost",
+        kind: "cost",
+        label: "Idle capacity labor",
       },
       {
         amount: totals.electricityCost,
@@ -1395,6 +1430,7 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
       extraRecurringCost: extraRecurringCost * monthCount,
       firstMonthCashBalance: firstMonth.cashBalance || 0,
       forecastSalesUnits: totals.forecastSalesUnits,
+      idleLaborCost: totals.idleLaborCost,
       incomeTax: totals.incomeTax,
       initialCash,
       initialCashRequired: requiredOwnCash,

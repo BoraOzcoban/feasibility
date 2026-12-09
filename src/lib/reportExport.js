@@ -36,7 +36,10 @@ export function summarizeYears(rows = []) {
     const last = yearRows[yearRows.length - 1] || {};
     const salesRevenue = sum(yearRows, "salesRevenue");
     const costOfSales =
-      sum(yearRows, "materialCost") + sum(yearRows, "workforceCost") + sum(yearRows, "electricityCost");
+      sum(yearRows, "materialCost") +
+      sum(yearRows, "workforceCost") +
+      sum(yearRows, "idleLaborCost") +
+      sum(yearRows, "electricityCost");
     const grossProfit = salesRevenue - costOfSales - sum(yearRows, "depreciation") - sum(yearRows, "writeOffCost");
     const operatingProfit = grossProfit - sum(yearRows, "sellingCost") - sum(yearRows, "overheadCost");
     const netIncome = sum(yearRows, "netIncome");
@@ -53,6 +56,7 @@ export function summarizeYears(rows = []) {
       equity: toFiniteNumber(last.equity),
       fixedAssets: toFiniteNumber(last.fixedAssets),
       grossProfit,
+      idleLaborCost: sum(yearRows, "idleLaborCost"),
       incomeTax: sum(yearRows, "incomeTax"),
       inventoryUnits: toFiniteNumber(last.inventoryUnits),
       inventoryValue: toFiniteNumber(last.inventoryValue),
@@ -114,6 +118,11 @@ export function getStatementLayout(t) {
       { emphasis: true, key: "salesRevenue", label: t("Net sales", "Net satışlar") },
       { key: "materialCost", label: t("Materials", "Malzemeler"), negative: true },
       { key: "workforceCost", label: t("Labour", "İşçilik"), negative: true },
+      {
+        key: "idleLaborCost",
+        label: t("Unused capacity labour", "Kullanılmayan kapasite işçiliği"),
+        negative: true,
+      },
       { key: "electricityCost", label: t("Energy", "Enerji"), negative: true },
       { key: "depreciation", label: t("Depreciation", "Amortisman"), negative: true },
       { key: "writeOffCost", label: t("Returns write-off", "İade maliyeti"), negative: true },
