@@ -443,6 +443,43 @@
   }
 
   /* ---------- KPI ---------- */
+  /* ---------- Executive summary ---------- */
+  .summary-grid {
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    margin: 0;
+  }
+
+  .summary-grid > div {
+    border-left: 3px solid var(--decision-feasible);
+    padding-left: var(--space-3);
+  }
+
+  .summary-grid > div.is-failed {
+    border-left-color: var(--decision-wait);
+  }
+
+  .summary-grid dt {
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
+  }
+
+  .summary-grid dd {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+  }
+
+  .summary-grid dd > strong {
+    font-size: var(--text-lg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .summary-grid dd > small {
+    color: var(--ink-muted);
+  }
+
   .kpi-grid {
     display: grid;
     gap: var(--space-4);

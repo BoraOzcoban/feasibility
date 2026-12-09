@@ -20,6 +20,7 @@ export default function DashboardPage() {
     dashboardSelectedProductId,
     decisionBasis,
     decisionKpis,
+    executiveSummary,
     feasibilityChecklist,
     feasibilityVerdict,
     form,
@@ -103,6 +104,33 @@ export default function DashboardPage() {
                 </span>
               </article>
             ))}
+          </section>
+        ) : null}
+
+        {hasFinancialSourceData ? (
+          <section className="card" aria-label={copy("Executive summary", "Yönetici özeti")}>
+            <div className="card-header">
+              <div>
+                <span>{copy("Executive summary", "Yönetici özeti")}</span>
+                <h2>
+                  {copy(
+                    "What the investment needs and when it pays off",
+                    "Yatırımın ihtiyacı ve ne zaman karşılığını verdiği",
+                  )}
+                </h2>
+              </div>
+            </div>
+            <dl className="summary-grid">
+              {executiveSummary.map((item) => (
+                <div className={item.ok === false ? "is-failed" : undefined} key={item.key}>
+                  <dt>{item.label}</dt>
+                  <dd>
+                    <strong>{item.value}</strong>
+                    <small>{item.detail}</small>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </section>
         ) : (
           <section className="card" aria-label={copy("Missing inputs", "Eksik girdiler")}>

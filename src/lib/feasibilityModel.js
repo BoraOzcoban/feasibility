@@ -1279,6 +1279,14 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
   }
 
   const lastRow = rows[rows.length - 1] || {};
+  // Executive summary figures (MVP): average monthly cash flow in year one
+  // (negative = monthly cash burn) and net income in the final 12 months.
+  const firstYearRows = rows.slice(0, 12);
+  const firstYearAverageCashFlow = firstYearRows.length
+    ? firstYearRows.reduce((total, row) => total + row.cashFlow, 0) / firstYearRows.length
+    : 0;
+  const finalYearNetIncome =
+    rows.length >= 12 ? rows.slice(-12).reduce((total, row) => total + row.netIncome, 0) : null;
   const firstMonth = rows[0] || {};
   const averageNetPrice = totals.netSoldUnits
     ? totals.revenue / totals.netSoldUnits
@@ -1480,7 +1488,9 @@ export function buildFinancialFeasibilityModel(baseModel, salesStrategy, setting
       expiredWriteOffUnits: totals.expiredWriteOffUnits,
       extraInitialCost,
       extraRecurringCost: extraRecurringCost * monthCount,
+      finalYearNetIncome,
       firstMonthCashBalance: firstMonth.cashBalance || 0,
+      firstYearAverageCashFlow,
       forecastSalesUnits: totals.forecastSalesUnits,
       idleLaborCost: totals.idleLaborCost,
       incomeTax: totals.incomeTax,
@@ -1626,3 +1636,6 @@ export function buildScenarioResult(baseModel, salesStrategy, settingsInput, ope
     salesRevenue: summary.salesRevenue,
   };
 }
+
+// The executive summary's worst case: the three sensitivity shocks at once.
+export const worstCaseScenario = { costChange: 10, demandChange: -20, priceChange: -10 };

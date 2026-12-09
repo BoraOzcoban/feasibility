@@ -2,11 +2,13 @@
 import { useState } from "react";
 import {
   buildFinancialFeasibilityModel,
+  buildScenarioResult,
   buildSensitivityTable,
   evaluateFeasibilityDecision,
   getPlanProductId,
   getProjectionMonthCount,
   toFiniteNumber,
+  worstCaseScenario,
 } from "../lib/feasibilityModel";
 import { emptyFinancialModel, requiredFinancialSettingFields } from "../lib/financialService";
 import { formatLira, formatNumber } from "../lib/format";
@@ -178,6 +180,15 @@ export function useWorkspaceSummary({
       settings: financialSettingsForModel,
       t: copy,
       verdict: hasFinancialSourceData ? describeFeasibilityDecision(exportModel.summary).verdict : feasibilityVerdict,
+      worstCase: hasFinancialSourceData
+        ? buildScenarioResult(
+            financialModel,
+            salesStrategy,
+            financialSettingsForModel,
+            operationsWorkspaceForFinance,
+            worstCaseScenario,
+          )
+        : null,
     });
   }
 
@@ -424,6 +435,74 @@ export function useWorkspaceSummary({
 
   const { kpis: decisionKpis, verdict: decisionVerdict } = describeFeasibilityDecision(decisionSummary);
 
+  // MVP executive summary: investment, break-even, monthly burn, worst case
+  // and year-five profit, all from the same 5-year model as the decision.
+  const worstCaseResult = hasFinancialSourceData
+    ? buildScenarioResult(
+        financialModel,
+        dashboardSalesStrategy,
+        financialSettingsForModel,
+        dashboardOperationsWorkspace,
+        worstCaseScenario,
+      )
+    : null;
+  const firstYearCashFlow = toFiniteNumber(decisionSummary.firstYearAverageCashFlow);
+  const finalYearNetIncome = decisionSummary.finalYearNetIncome;
+  const executiveSummary = hasFinancialSourceData
+    ? [
+        {
+          detail: copy("machines, equipment and start-up costs", "makine, ekipman ve başlangıç giderleri"),
+          key: "investment",
+          label: copy("Total investment", "Toplam yatırım ihtiyacı"),
+          value: formatLira(decisionSummary.initialInvestment),
+        },
+        {
+          detail: copy("first month cumulative net profit turns positive", "birikmiş net kârın sıfırı geçtiği ay"),
+          key: "breakEven",
+          label: copy("Break-even", "Başa baş"),
+          ok: Boolean(decisionSummary.breakEvenMonth),
+          value: decisionSummary.breakEvenMonth
+            ? copy(
+                `Month ${formatNumber(decisionSummary.breakEvenMonth)}`,
+                `${formatNumber(decisionSummary.breakEvenMonth)}. ay`,
+              )
+            : copy("Not within 5 years", "5 yıl içinde yok"),
+        },
+        {
+          detail: copy("average of the first 12 months", "ilk 12 ayın ortalaması"),
+          key: "burn",
+          label:
+            firstYearCashFlow < 0
+              ? copy("Monthly cash burn", "Aylık nakit tüketimi")
+              : copy("Monthly cash generated", "Aylık nakit üretimi"),
+          ok: firstYearCashFlow >= 0,
+          value: formatLira(Math.abs(firstYearCashFlow)),
+        },
+        {
+          detail: copy(
+            "sales −20%, price −10% and cost +10% together",
+            "satış −%20, fiyat −%10 ve maliyet +%10 birlikte",
+          ),
+          key: "worstCash",
+          label: copy("Lowest cash in a bad case", "Kötü senaryoda en düşük nakit"),
+          ok: toFiniteNumber(worstCaseResult?.lowestCashBalance) >= 0,
+          value: formatLira(worstCaseResult?.lowestCashBalance),
+        },
+        {
+          detail:
+            finalYearNetIncome === null
+              ? copy("needs a 5-year projection", "5 yıllık projeksiyon gerekir")
+              : finalYearNetIncome >= 0
+                ? copy("still profitable in the long run", "uzun vadede kâr üretiyor")
+                : copy("still losing money in year five", "5. yılda hâlâ zarar ediyor"),
+          key: "finalYear",
+          label: copy("Year-five net profit", "5. yıl net kârı"),
+          ok: toFiniteNumber(finalYearNetIncome) >= 0,
+          value: finalYearNetIncome === null ? "-" : formatLira(finalYearNetIncome),
+        },
+      ]
+    : [];
+
   const feasibilityVerdict = !hasFinancialSourceData
     ? {
         action: missingFeasibilityItem?.action || copy("Complete Inputs", "Girdileri Tamamla"),
@@ -603,6 +682,7 @@ export function useWorkspaceSummary({
     setDashboardProductScope,
     decisionBasis,
     decisionKpis,
+    executiveSummary,
     downloadReport,
     feasibilityChecklist,
     feasibilityVerdict,

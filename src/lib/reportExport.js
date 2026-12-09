@@ -150,6 +150,7 @@ export function buildFeasibilityReport({
   settings = {},
   t = (en) => en,
   verdict = {},
+  worstCase = null,
 }) {
   const summary = model?.summary || {};
   const rows = model?.trendRows || [];
@@ -229,6 +230,20 @@ export function buildFeasibilityReport({
         "percent",
       ],
       [t("Closing cash", "Dönem sonu nakit"), toFiniteNumber(summary.endingCash), "money"],
+      [
+        t("Average monthly cash flow, year 1", "1. yıl ortalama aylık nakit akışı"),
+        toFiniteNumber(summary.firstYearAverageCashFlow),
+        "money",
+      ],
+      [
+        t(
+          "Lowest cash, bad case (sales −20%, price −10%, cost +10%)",
+          "Kötü senaryoda en düşük nakit (satış −%20, fiyat −%10, maliyet +%10)",
+        ),
+        worstCase ? toFiniteNumber(worstCase.lowestCashBalance) : null,
+        "money",
+      ],
+      [t("Year-five net profit", "5. yıl net kârı"), summary.finalYearNetIncome ?? null, "money"],
     ],
     loans: (summary.loanRows || []).map((loan) => ({
       amount: toFiniteNumber(loan.originalAmount, loan.amount),
