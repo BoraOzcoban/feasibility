@@ -576,7 +576,7 @@ export default function ProductsPage() {
                                 });
                               }}
                             >
-                              <option value="">{copy("Optional", "Opsiyonel")}</option>
+                              <option value="">{copy("Optional", "İsteğe bağlı")}</option>
                               {productMaterialRows.map((materialRow, materialIndex) => {
                                 const material = operationsWorkspace.materials.find(
                                   (item) => item.id === materialRow.materialId,
@@ -614,7 +614,7 @@ export default function ProductsPage() {
                               value={row.equipmentId || ""}
                               onChange={(event) => updateProductProcessRow(index, "equipmentId", event.target.value)}
                             >
-                              <option value="">{copy("Optional", "Opsiyonel")}</option>
+                              <option value="">{copy("Optional", "İsteğe bağlı")}</option>
                               {operationsWorkspace.equipment.map((equipment) => (
                                 <option value={equipment.id} key={equipment.id}>
                                   {equipment.name}
@@ -628,7 +628,7 @@ export default function ProductsPage() {
                               value={row.workforceId || ""}
                               onChange={(event) => updateProductProcessRow(index, "workforceId", event.target.value)}
                             >
-                              <option value="">{copy("Optional", "Opsiyonel")}</option>
+                              <option value="">{copy("Optional", "İsteğe bağlı")}</option>
                               {operationsWorkspace.workforce.map((workforce) => (
                                 <option value={workforce.id} key={workforce.id}>
                                   {workforce.role_name}

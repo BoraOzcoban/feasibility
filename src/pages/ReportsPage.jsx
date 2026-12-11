@@ -33,7 +33,7 @@ export default function ReportsPage() {
         <div className="page-header">
           <div>
             <span>
-              {dashboardCompanyName} / {copy("Export center", "Export merkezi")}
+              {dashboardCompanyName} / {copy("Reports", "Raporlar")}
             </span>
             <h1>{copy("Report Downloads", "Rapor İndirme")}</h1>
             <p>
@@ -107,7 +107,7 @@ export default function ReportsPage() {
             <article className="card">
               <div className="card-header">
                 <div>
-                  <span>{copy("Source readiness", "Kaynak hazırlığı")}</span>
+                  <span>{copy("Data the report uses", "Raporun kullandığı veriler")}</span>
                   <h2>{copy("What the report can use", "Raporun kullanabileceği kaynaklar")}</h2>
                 </div>
                 <button type="button" onClick={loadPlanningData}>

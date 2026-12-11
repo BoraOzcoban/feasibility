@@ -2,11 +2,13 @@
 import { useState } from "react";
 import {
   buildFinancialFeasibilityModel,
+  buildScenarioResult,
   buildSensitivityTable,
   evaluateFeasibilityDecision,
   getPlanProductId,
   getProjectionMonthCount,
   toFiniteNumber,
+  worstCaseScenario,
 } from "../lib/feasibilityModel";
 import { emptyFinancialModel, requiredFinancialSettingFields } from "../lib/financialService";
 import { formatLira, formatNumber } from "../lib/format";
@@ -26,6 +28,9 @@ export function useWorkspaceSummary({
   salesStrategy,
 }) {
   const [reportsTab, setReportsTab] = useState("all");
+  // "" = the whole business; a product id narrows the dashboard to that product.
+  const [dashboardProductScope, setDashboardProductScope] = useState("");
+  const allProductsLabel = copy("All products (whole business)", "Tüm ürünler (işletmenin tamamı)");
 
   // Decision text and KPIs for a 5-year model summary; the dashboard and the
   // report both use it so they never disagree.
@@ -52,10 +57,13 @@ export function useWorkspaceSummary({
         ),
       failedChecks.has("capacity") &&
         (summary.capacityUtilization === null
-          ? copy("There is demand but no production capacity.", "Talep var ama üretim kapasitesi yok.")
+          ? copy(
+              `${summary.capacityBottleneck?.name || "A product"} is sold but no process plan produces it.`,
+              `${summary.capacityBottleneck?.name || "Bir ürün"} satılıyor ama onu üreten bir süreç planı yok.`,
+            )
           : copy(
-              `Demand is ${formatNumber(summary.capacityUtilization * 100)}% of capacity: some sales cannot be produced.`,
-              `Talep kapasitenin %${formatNumber(summary.capacityUtilization * 100)}'i: satışların bir kısmı üretilemiyor.`,
+              `${summary.capacityBottleneck?.name || "Demand"}: demand is ${formatNumber(summary.capacityUtilization * 100)}% of capacity, so some sales cannot be produced.`,
+              `${summary.capacityBottleneck?.name || "Talep"}: talep kapasitenin %${formatNumber(summary.capacityUtilization * 100)}'i, satışların bir kısmı üretilemiyor.`,
             )),
     ].filter(Boolean);
     const verdictByStatus = {
@@ -115,7 +123,12 @@ export function useWorkspaceSummary({
         value: formatLira(summary.netPresentValue),
       },
       {
-        detail: copy("5-year demand / production capacity", "5 yıllık talep / üretim kapasitesi"),
+        detail: summary.capacityBottleneck
+          ? copy(
+              `tightest product: ${summary.capacityBottleneck.name}`,
+              `en sıkışık ürün: ${summary.capacityBottleneck.name}`,
+            )
+          : copy("5-year demand / production capacity", "5 yıllık talep / üretim kapasitesi"),
         key: "capacity",
         label: copy("Capacity use", "Kapasite kullanımı"),
         value: summary.capacityUtilization === null ? "-" : `${formatNumber(summary.capacityUtilization * 100)}%`,
@@ -154,7 +167,8 @@ export function useWorkspaceSummary({
       companyName: dashboardCompanyName,
       model: exportModel,
       operationsWorkspace: operationsWorkspaceForFinance,
-      productName: dashboardProductName,
+      // The export always covers the whole business.
+      productName: allProductsLabel,
       risks: dashboardRiskRows.map((risk) => ({ detail: risk.detail, title: risk.title })),
       salesStrategy,
       sensitivity: buildSensitivityTable(
@@ -166,6 +180,15 @@ export function useWorkspaceSummary({
       settings: financialSettingsForModel,
       t: copy,
       verdict: hasFinancialSourceData ? describeFeasibilityDecision(exportModel.summary).verdict : feasibilityVerdict,
+      worstCase: hasFinancialSourceData
+        ? buildScenarioResult(
+            financialModel,
+            salesStrategy,
+            financialSettingsForModel,
+            operationsWorkspaceForFinance,
+            worstCaseScenario,
+          )
+        : null,
     });
   }
 
@@ -184,7 +207,8 @@ export function useWorkspaceSummary({
     }
   }
 
-  const dashboardSelectedProduct = operationsWorkspace.product || operationsWorkspace.products[0] || null;
+  const dashboardSelectedProduct =
+    operationsWorkspace.products.find((product) => product.id === dashboardProductScope) || null;
   const dashboardSelectedProductId = dashboardSelectedProduct?.id || "";
 
   const dashboardScopedActivePlans = dashboardSelectedProductId
@@ -246,8 +270,8 @@ export function useWorkspaceSummary({
   const financialMonthCount = getProjectionMonthCount(financialHorizon);
   const currentOperationPlans = getCurrentOperationPlans(dashboardOperationsWorkspace);
   const activePlanResults = currentOperationPlans.map((plan) => plan.result || {}).filter(hasViablePlanResult);
-  const dashboardProductName = dashboardSelectedProduct?.name || copy("Product input needed", "Ürün girdisi gerekli");
-  const dashboardCompanyName = currentProfile?.company?.name || currentProfile?.company_id || "Atera";
+  // Empty until the profile loads, rather than a placeholder company name.
+  const dashboardCompanyName = currentProfile ? currentProfile.company?.name || currentProfile.company_id || "" : "";
 
   const hasOperationData = Boolean(
     operationsWorkspace.products.length ||
@@ -275,7 +299,9 @@ export function useWorkspaceSummary({
 
   const dashboardProductSelectLabel = dashboardSelectedProduct
     ? dashboardSelectedProduct.name || dashboardSelectedProduct.product_code || copy("Unnamed product", "İsimsiz ürün")
-    : copy("No products yet", "Henüz ürün yok");
+    : operationsWorkspace.products.length
+      ? allProductsLabel
+      : copy("No products yet", "Henüz ürün yok");
 
   const reportTabs = [
     {
@@ -303,7 +329,7 @@ export function useWorkspaceSummary({
         copy("Investment return", "Yatırım getirisi"),
       ],
       key: "financial",
-      label: copy("Financial Export", "Finansal Export"),
+      label: copy("Financial Report", "Finansal Rapor"),
       tone: "violet",
     },
     {
@@ -317,7 +343,7 @@ export function useWorkspaceSummary({
         copy("Tracked cost", "Takip edilen maliyet"),
       ],
       key: "operations",
-      label: copy("Operations Export", "Operasyon Export"),
+      label: copy("Operations Report", "Operasyon Raporu"),
       tone: "teal",
     },
     {
@@ -331,7 +357,7 @@ export function useWorkspaceSummary({
         copy("Revenue quality", "Gelir kalitesi"),
       ],
       key: "sales",
-      label: copy("Sales Export", "Satış Export"),
+      label: copy("Sales Report", "Satış Raporu"),
       tone: "lime",
     },
     {
@@ -405,10 +431,78 @@ export function useWorkspaceSummary({
   const missingFeasibilityItem = feasibilityChecklist.find((item) => !item.done);
 
   const unmetForecastUnits = hasFinancialSourceData
-    ? Math.max(0, toFiniteNumber(financialSummary.forecastSalesUnits) - toFiniteNumber(financialSummary.netSoldUnits))
+    ? Math.max(0, toFiniteNumber(financialSummary.unmetDemandUnits))
     : 0;
 
   const { kpis: decisionKpis, verdict: decisionVerdict } = describeFeasibilityDecision(decisionSummary);
+
+  // MVP executive summary: investment, break-even, monthly burn, worst case
+  // and year-five profit, all from the same 5-year model as the decision.
+  const worstCaseResult = hasFinancialSourceData
+    ? buildScenarioResult(
+        financialModel,
+        dashboardSalesStrategy,
+        financialSettingsForModel,
+        dashboardOperationsWorkspace,
+        worstCaseScenario,
+      )
+    : null;
+  const firstYearCashFlow = toFiniteNumber(decisionSummary.firstYearAverageCashFlow);
+  const finalYearNetIncome = decisionSummary.finalYearNetIncome;
+  const executiveSummary = hasFinancialSourceData
+    ? [
+        {
+          detail: copy("machines, equipment and start-up costs", "makine, ekipman ve başlangıç giderleri"),
+          key: "investment",
+          label: copy("Total investment", "Toplam yatırım ihtiyacı"),
+          value: formatLira(decisionSummary.initialInvestment),
+        },
+        {
+          detail: copy("first month cumulative net profit turns positive", "birikmiş net kârın sıfırı geçtiği ay"),
+          key: "breakEven",
+          label: copy("Break-even", "Başa baş"),
+          ok: Boolean(decisionSummary.breakEvenMonth),
+          value: decisionSummary.breakEvenMonth
+            ? copy(
+                `Month ${formatNumber(decisionSummary.breakEvenMonth)}`,
+                `${formatNumber(decisionSummary.breakEvenMonth)}. ay`,
+              )
+            : copy("Not within 5 years", "5 yıl içinde yok"),
+        },
+        {
+          detail: copy("average of the first 12 months", "ilk 12 ayın ortalaması"),
+          key: "burn",
+          label:
+            firstYearCashFlow < 0
+              ? copy("Monthly cash burn", "Aylık nakit tüketimi")
+              : copy("Monthly cash generated", "Aylık nakit üretimi"),
+          ok: firstYearCashFlow >= 0,
+          value: formatLira(Math.abs(firstYearCashFlow)),
+        },
+        {
+          detail: copy(
+            "sales −20%, price −10% and cost +10% together",
+            "satış −%20, fiyat −%10 ve maliyet +%10 birlikte",
+          ),
+          key: "worstCash",
+          label: copy("Lowest cash in a bad case", "Kötü senaryoda en düşük nakit"),
+          ok: toFiniteNumber(worstCaseResult?.lowestCashBalance) >= 0,
+          value: formatLira(worstCaseResult?.lowestCashBalance),
+        },
+        {
+          detail:
+            finalYearNetIncome === null
+              ? copy("needs a 5-year projection", "5 yıllık projeksiyon gerekir")
+              : finalYearNetIncome >= 0
+                ? copy("still profitable in the long run", "uzun vadede kâr üretiyor")
+                : copy("still losing money in year five", "5. yılda hâlâ zarar ediyor"),
+          key: "finalYear",
+          label: copy("Year-five net profit", "5. yıl net kârı"),
+          ok: toFiniteNumber(finalYearNetIncome) >= 0,
+          value: finalYearNetIncome === null ? "-" : formatLira(finalYearNetIncome),
+        },
+      ]
+    : [];
 
   const feasibilityVerdict = !hasFinancialSourceData
     ? {
@@ -524,14 +618,26 @@ export function useWorkspaceSummary({
         title: copy("Capacity gap", "Kapasite açığı"),
       },
     hasFinancialSourceData &&
-      financialSummary.unsoldInventoryUnits > 0 && {
-        action: copy("Balance output", "Çıktıyı dengele"),
-        detail: `${formatNumber(financialSummary.unsoldInventoryUnits)} ${copy("units remain unsold in the selected horizon.", "adet seçilen ufukta satılmadan kalıyor.")}`,
+      (financialSummary.underusedProducts || []).length > 0 && {
+        action: copy("Review sales or process plans", "Satışı veya süreç planını gözden geçir"),
+        detail: (financialSummary.underusedProducts || [])
+          .map((product) =>
+            product.hasSalesChannel
+              ? copy(
+                  `${product.name}: only ${Math.round(product.utilization * 100)}% of its capacity is used`,
+                  `${product.name}: kapasitesinin yalnızca %${Math.round(product.utilization * 100)}'i kullanılıyor`,
+                )
+              : copy(
+                  `${product.name}: has a process plan but no sales channel, so its shift is paid without producing`,
+                  `${product.name}: süreç planı var ama satış kanalı yok; vardiya ücreti üretim olmadan ödeniyor`,
+                ),
+          )
+          .join(" · "),
         path: "/sales-strategy",
         priority: dashboardRiskPriority.medium,
         severity: copy("Medium", "Orta"),
         tone: "risk-medium",
-        title: copy("Inventory risk", "Stok riski"),
+        title: copy("Unused production capacity", "Kullanılmayan üretim kapasitesi"),
       },
     hasFinancialSourceData &&
       monthlyNet <= 0 && {
@@ -572,9 +678,12 @@ export function useWorkspaceSummary({
     dashboardProductSelectLabel,
     dashboardRiskPriority,
     dashboardRiskRows,
+    dashboardProductScope,
     dashboardSelectedProductId,
+    setDashboardProductScope,
     decisionBasis,
     decisionKpis,
+    executiveSummary,
     downloadReport,
     feasibilityChecklist,
     feasibilityVerdict,

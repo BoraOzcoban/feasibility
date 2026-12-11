@@ -1,23 +1,37 @@
 import { expect, heading, statusMessage, test, unsavedDialog, waitForData } from "./support/app.js";
 
-test("a discount lowers the base result and the variant saves", async ({ page }) => {
-  await page.goto("/simulation/current-situation");
+test("a price change moves the variant's result and the variant saves", async ({ page }) => {
+  await page.goto("/simulation/startup-base-case");
   await waitForData(page);
-  const baseResult = page.locator(".scenario-outcome.is-base strong");
-  const discount = page.locator(".parameter-group label", { hasText: "İndirim" }).locator("input");
+  // Net present value row of the result table: plan, variant, difference.
+  const npvRow = page.locator(".simulation-layout table tbody tr", { hasText: "Net bugünkü değer" });
+  const variantNpv = npvRow.locator("td").nth(1);
+  const price = page.locator(".parameter-group label", { hasText: "Satış fiyatı" }).locator("input");
   const save = page.locator(".page-header button.primary");
-  const before = await baseResult.innerText();
+  const before = await variantNpv.innerText();
 
-  await discount.fill("10");
-  await expect(baseResult).not.toHaveText(before);
+  await price.fill("10");
+  await expect(variantNpv).not.toHaveText(before);
   await save.click();
   await expect(statusMessage(page)).toHaveText("Simülasyon varyantı kaydedildi.");
 
   // Put the seed value back.
-  await discount.fill("0");
-  await expect(baseResult).toHaveText(before);
+  await price.fill("0");
+  await expect(variantNpv).toHaveText(before);
   await save.click();
   await expect(statusMessage(page)).toHaveText("Simülasyon varyantı kaydedildi.");
+});
+
+test("the current plan is read-only and matches the dashboard decision", async ({ page }) => {
+  await page.goto("/simulation/current-situation");
+  await waitForData(page);
+  // Playwright counts form fields as disabled, not the <fieldset> around them.
+  const levers = page.locator(".parameter-group input");
+  await expect(levers).toHaveCount(6);
+  for (const input of await levers.all()) {
+    await expect(input).toBeDisabled();
+  }
+  await expect(page.locator(".page-header button.primary")).toHaveCount(0);
 });
 
 test("a new variant opens at once, asks before it is left unsaved, and can be deleted", async ({ page }) => {
@@ -33,7 +47,7 @@ test("a new variant opens at once, asks before it is left unsaved, and can be de
 
   await page.locator(".variant-delete-button").last().click();
   await expect(page).toHaveURL(/\/simulation\/current-situation$/);
-  await expect(heading(page)).toHaveText("Mevcut Durum");
+  await expect(heading(page)).toHaveText("Mevcut plan");
 
   await page.locator(".dashboard-nav-item", { hasText: "Raporlar" }).click();
   await expect(page).toHaveURL(/\/reports$/);

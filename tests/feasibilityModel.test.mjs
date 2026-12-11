@@ -5,6 +5,7 @@ import {
   buildFinancialFeasibilityModel,
   calculateInternalRateOfReturn,
   calculateNetPresentValue,
+  buildScenarioResult,
   buildSensitivityTable,
   calculatePlanDailyCost,
   evaluateFeasibilityDecision,
@@ -200,18 +201,43 @@ test("VAT never reaches the income statement", () => {
   assert.ok(withVat.summary.vatPayable > 0);
 });
 
-test("unsold units stay in stock and are sold in later months", () => {
-  // 2,000 units are produced each month; demand is 1,000 then 3,000.
+test("production follows demand and capacity caps what can be sold", () => {
+  // Capacity is 2,000 units a month; demand is 1,000 then 3,000.
   const model = runModel({
     channels: [channel({ monthlySalesUnits: 1000, seasonalityCurve: [1, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] })],
     horizon: "6m",
   });
+  const [first, second] = model.trendRows;
 
-  approx(model.trendRows[0].netSoldUnits, 1000);
-  approx(model.trendRows[0].inventoryUnits, 1000);
-  approx(model.trendRows[1].netSoldUnits, 3000);
-  approx(model.trendRows[1].inventoryUnits, 0);
-  approx(model.trendRows[1].materialCost, 3000 * 6);
+  approx(first.producedUnits, 1000);
+  approx(first.netSoldUnits, 1000);
+  approx(first.inventoryUnits, 0);
+  // Half the shift had nothing to make: its pay is expensed, not stocked.
+  approx(first.idleLaborCost, first.workforceCost);
+
+  approx(second.producedUnits, 2000);
+  approx(second.netSoldUnits, 2000);
+  approx(second.inventoryUnits, 0);
+  approx(second.idleLaborCost, 0);
+  approx(second.materialCost, 2000 * 6);
+});
+
+test("a product nobody sells is not produced, but its shift is still paid", () => {
+  const model = runModel({ channels: [], horizon: "6m" });
+  const [first] = model.trendRows;
+
+  approx(first.producedUnits, 0);
+  approx(first.inventoryUnits, 0);
+  assert.ok(first.idleLaborCost > 0);
+  approx(first.netIncome, -first.idleLaborCost - first.depreciation - first.overheadCost);
+  assert.deepEqual(
+    model.summary.underusedProducts.map(({ hasSalesChannel, name, producedUnits }) => ({
+      hasSalesChannel,
+      name,
+      producedUnits,
+    })),
+    [{ hasSalesChannel: false, name: "Drink", producedUnits: 0 }],
+  );
 });
 
 test("losses from earlier years reduce later income tax", () => {
@@ -417,4 +443,101 @@ test("sensitivity moves one lever at a time through the full model", () => {
     args[4],
   );
   approx(priceModel.summary.salesRevenue, buildFinancialFeasibilityModel(...args).summary.salesRevenue * 0.9, 1e-6);
+});
+
+test("capacity is checked per product, and returns are not unmet demand", () => {
+  // Drink: capacity 2,000 a month, demand 3,000 with 10% returns.
+  // Juice: same plan, nothing sold. Together the plans could make 4,000.
+  const model = buildFinancialFeasibilityModel(
+    { ...emptyFinancialModel, extraCosts: [] },
+    {
+      campaigns: [],
+      channels: [channel({ monthlySalesUnits: 3000, returnRatePercent: 10 })],
+      company: { monthlyMultipliers: Array.from({ length: 12 }, () => 1) },
+    },
+    baseSettings,
+    {
+      ...workspace,
+      products: [...workspace.products, { id: "juice", name: "Juice", price: 40 }],
+      activePlans: [
+        { id: "drink-plan", product_id: "drink", result: planResult },
+        { id: "juice-plan", product_id: "juice", result: planResult },
+      ],
+    },
+    "6m",
+  );
+
+  approx(model.summary.capacityUtilization, 1.5);
+  assert.equal(model.summary.capacityBottleneck.name, "Drink");
+  // 1,000 units a month cannot be made; the 10% returned were sold, not missed.
+  approx(model.summary.unmetDemandUnits, 6 * 1000);
+});
+
+test("a variant with no changes reproduces the plan", () => {
+  const strategy = {
+    campaigns: [],
+    channels: [channel({ monthlySalesUnits: 3000 })],
+    company: { monthlyMultipliers: Array.from({ length: 12 }, () => 1) },
+  };
+  const ws = { ...workspace, activePlans: [{ id: "plan", product_id: "drink", result: planResult }] };
+  const plan = buildFinancialFeasibilityModel(
+    { ...emptyFinancialModel, extraCosts: [] },
+    strategy,
+    baseSettings,
+    ws,
+    "5y",
+  );
+  const variant = buildScenarioResult({ ...emptyFinancialModel, extraCosts: [] }, strategy, baseSettings, ws, {});
+
+  approx(variant.netPresentValue, plan.summary.netPresentValue);
+  approx(variant.netIncome, plan.summary.netIncome);
+  assert.equal(variant.cashSeries.length, 60);
+});
+
+test("variant levers: capacity, fixed costs and extra marketing", () => {
+  const strategy = {
+    campaigns: [],
+    channels: [channel({ monthlySalesUnits: 3000 })],
+    company: { monthlyMultipliers: Array.from({ length: 12 }, () => 1) },
+  };
+  const ws = { ...workspace, activePlans: [{ id: "plan", product_id: "drink", result: planResult }] };
+  const base = { ...emptyFinancialModel, extraCosts: [{ amount: 10000, costType: "recurring", name: "Rent" }] };
+  const run = (parameters) =>
+    buildFinancialFeasibilityModel(base, strategy, { ...baseSettings, sensitivity: parameters }, ws, "6m");
+
+  // Capacity 2,000 a month against demand 3,000: +50% capacity removes the shortage.
+  approx(run({}).summary.unmetDemandUnits, 6 * 1000);
+  approx(run({ capacity: 1.5 }).summary.unmetDemandUnits, 0);
+  // Pre-tax effect of overhead +50% and 1,000 TRY a month of extra marketing.
+  const plain = run({}).trendRows.reduce((total, row) => total + row.profitBeforeTax, 0);
+  const costly = run({ extraMarketing: 1000, overhead: 1.5 }).trendRows.reduce(
+    (total, row) => total + row.profitBeforeTax,
+    0,
+  );
+  approx(plain - costly, 6 * (5000 + 1000), 1e-3);
+});
+
+test("the summary's cost lines add up to net profit", () => {
+  const model = runModel({
+    channels: [channel({ commissionPercent: 5, monthlySalesUnits: 1500 })],
+    campaigns: [{ budget: 6000, durationDays: 60 }],
+    extraCosts: [
+      { amount: 20000, costType: "initial", name: "Set-up" },
+      { amount: 3000, costType: "recurring", name: "Rent" },
+    ],
+  });
+  const s = model.summary;
+  const costs =
+    s.materialCost +
+    s.workforceCost +
+    s.idleLaborCost +
+    s.electricityCost +
+    s.otherProductionCost +
+    s.expiredWriteOffCost +
+    s.channelCost +
+    s.marketingCost +
+    s.overheadCost +
+    s.incomeTax +
+    s.loanInterest;
+  approx(s.salesRevenue - costs, s.netIncome, 1e-3);
 });

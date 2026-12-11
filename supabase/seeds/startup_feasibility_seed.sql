@@ -586,25 +586,12 @@ begin
       'Startup Base Case',
       '/simulation/startup-base-case',
       jsonb_build_object(
-        'salesUnits', 6700,
-        'unitSalesPrice', 74,
-        'productionUnits', 12000,
-        'timeHorizonMonths', 18,
-        'priceChange', 0,
         'demandChange', 0,
-        'campaignLift', 6,
-        'productionEfficiency', 4,
-        'competitorPressure', 8,
-        'volatility', 14,
-        'costVolatility', 12,
-        'fixedCost', 260000,
-        'marketingBudget', 260000,
-        'variableCostRatio', 33,
-        'discountPercent', 0,
-        'returnRatePercent', 2,
-        'spoilagePercent', 2,
-        'simulationAlgorithm', 'fbm_with_tendency',
-        'simulationCount', 5000
+        'priceChange', 0,
+        'costChange', 0,
+        'fixedCostChange', 0,
+        'capacityChange', 0,
+        'marketingBudget', 0
       )
     )
     on conflict (company_id, id) do update set

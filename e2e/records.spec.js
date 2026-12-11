@@ -71,9 +71,9 @@ test("financial assumptions and loans save", async ({ page }) => {
 test("an optional expense can be added and deleted", async ({ page }) => {
   const name = `E2E Gider ${Date.now()}`;
   await page.goto("/financial-modelling/girdiler");
-  await page.getByLabel("Opsiyonel gider adı").fill(name);
+  await page.getByLabel("Gider adı").fill(name);
   await page.getByLabel("Tutar").fill("1500");
-  await page.getByRole("button", { name: "Opsiyonel Gider Ekle" }).click();
+  await page.getByRole("button", { name: "Gider Ekle" }).click();
   await expect(statusMessage(page)).toHaveText("Ek finansal gider kaydedildi.");
 
   await rowNamed(page, name).locator(".table-delete-button").click();

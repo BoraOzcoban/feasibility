@@ -36,7 +36,10 @@ export function summarizeYears(rows = []) {
     const last = yearRows[yearRows.length - 1] || {};
     const salesRevenue = sum(yearRows, "salesRevenue");
     const costOfSales =
-      sum(yearRows, "materialCost") + sum(yearRows, "workforceCost") + sum(yearRows, "electricityCost");
+      sum(yearRows, "materialCost") +
+      sum(yearRows, "workforceCost") +
+      sum(yearRows, "idleLaborCost") +
+      sum(yearRows, "electricityCost");
     const grossProfit = salesRevenue - costOfSales - sum(yearRows, "depreciation") - sum(yearRows, "writeOffCost");
     const operatingProfit = grossProfit - sum(yearRows, "sellingCost") - sum(yearRows, "overheadCost");
     const netIncome = sum(yearRows, "netIncome");
@@ -53,6 +56,7 @@ export function summarizeYears(rows = []) {
       equity: toFiniteNumber(last.equity),
       fixedAssets: toFiniteNumber(last.fixedAssets),
       grossProfit,
+      idleLaborCost: sum(yearRows, "idleLaborCost"),
       incomeTax: sum(yearRows, "incomeTax"),
       inventoryUnits: toFiniteNumber(last.inventoryUnits),
       inventoryValue: toFiniteNumber(last.inventoryValue),
@@ -114,6 +118,11 @@ export function getStatementLayout(t) {
       { emphasis: true, key: "salesRevenue", label: t("Net sales", "Net satışlar") },
       { key: "materialCost", label: t("Materials", "Malzemeler"), negative: true },
       { key: "workforceCost", label: t("Labour", "İşçilik"), negative: true },
+      {
+        key: "idleLaborCost",
+        label: t("Unused capacity labour", "Kullanılmayan kapasite işçiliği"),
+        negative: true,
+      },
       { key: "electricityCost", label: t("Energy", "Enerji"), negative: true },
       { key: "depreciation", label: t("Depreciation", "Amortisman"), negative: true },
       { key: "writeOffCost", label: t("Returns write-off", "İade maliyeti"), negative: true },
@@ -141,6 +150,7 @@ export function buildFeasibilityReport({
   settings = {},
   t = (en) => en,
   verdict = {},
+  worstCase = null,
 }) {
   const summary = model?.summary || {};
   const rows = model?.trendRows || [];
@@ -163,7 +173,10 @@ export function buildFeasibilityReport({
         t("Raw material buffer (months)", "Hammadde tampon stoku (ay)"),
         toFiniteNumber(settings.rawMaterialBufferMonths),
       ],
-      [t("COGS inflation % / year", "SMM enflasyonu % / yıl"), toFiniteNumber(settings.cogsInflationAnnualPercent)],
+      [
+        t("Production cost inflation % / year", "Üretim maliyeti enflasyonu % / yıl"),
+        toFiniteNumber(settings.cogsInflationAnnualPercent),
+      ],
       [
         t("Overhead inflation % / year", "Genel gider enflasyonu % / yıl"),
         toFiniteNumber(settings.opexInflationAnnualPercent),
@@ -220,6 +233,20 @@ export function buildFeasibilityReport({
         "percent",
       ],
       [t("Closing cash", "Dönem sonu nakit"), toFiniteNumber(summary.endingCash), "money"],
+      [
+        t("Average monthly cash flow, year 1", "1. yıl ortalama aylık nakit akışı"),
+        toFiniteNumber(summary.firstYearAverageCashFlow),
+        "money",
+      ],
+      [
+        t(
+          "Lowest cash, bad case (sales −20%, price −10%, cost +10%)",
+          "Kötü senaryoda en düşük nakit (satış −%20, fiyat −%10, maliyet +%10)",
+        ),
+        worstCase ? toFiniteNumber(worstCase.lowestCashBalance) : null,
+        "money",
+      ],
+      [t("Year-five net profit", "5. yıl net kârı"), summary.finalYearNetIncome ?? null, "money"],
     ],
     loans: (summary.loanRows || []).map((loan) => ({
       amount: toFiniteNumber(loan.originalAmount, loan.amount),

@@ -9,30 +9,14 @@ export const emptySalesStrategy = {
   channels: [],
 };
 
+// A variant's changes to the saved plan; see getScenarioLevers in feasibilityModel.
 export const defaultSimulationParameters = {
-  baseRevenue: 0,
-  campaignLift: 0,
-  competitorPressure: 0,
-  costVolatility: 0,
+  capacityChange: 0,
+  costChange: 0,
   demandChange: 0,
-  discountPercent: 0,
-  fixedCost: 0,
-  grossMargin: 0,
+  fixedCostChange: 0,
   marketingBudget: 0,
-  marketShare: 0,
   priceChange: 0,
-  productionUnits: 0,
-  productionEfficiency: 0,
-  reputationScore: 0,
-  returnRatePercent: 0,
-  simulationAlgorithm: "fbm_with_tendency",
-  salesUnits: 0,
-  simulationCount: 0,
-  spoilagePercent: 0,
-  timeHorizonMonths: 12,
-  unitSalesPrice: 0,
-  variableCostRatio: 0,
-  volatility: 0,
 };
 
 export const emptySimulationVariant = {

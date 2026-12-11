@@ -29,17 +29,6 @@ export const emptyManagedUserForm = {
   language: "tr",
 };
 
-export const simulationAlgorithms = {
-  withTendency: "fbm_with_tendency",
-  withoutTendency: "fbm_without_tendency",
-};
-
-export function normalizeSimulationAlgorithm(value) {
-  return value === simulationAlgorithms.withoutTendency
-    ? simulationAlgorithms.withoutTendency
-    : simulationAlgorithms.withTendency;
-}
-
 export function isAdminRole(roleOrName) {
   const name = typeof roleOrName === "string" ? roleOrName : roleOrName?.name;
   return (

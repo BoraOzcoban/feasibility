@@ -20,18 +20,37 @@ export default function DashboardPage() {
     dashboardSelectedProductId,
     decisionBasis,
     decisionKpis,
+    executiveSummary,
     feasibilityChecklist,
+    financialLoading,
     feasibilityVerdict,
     form,
     goTo,
-    handleDashboardProductChange,
     hasFinancialSourceData,
+    operationsLoading,
     operationsWorkspace,
+    planningLoaded,
+    setDashboardProductScope,
   } = useAppContext();
 
   const status = feasibilityVerdict.status;
   const risks = dashboardRiskRows.filter((risk) => hasFinancialSourceData || !risk.readinessItem).slice(0, 3);
   const products = operationsWorkspace.products;
+  // Until the first load finishes there is nothing to decide on; say so
+  // instead of showing "no products yet".
+  const firstLoad = !products.length && (operationsLoading || financialLoading || !planningLoaded);
+
+  if (firstLoad) {
+    return (
+      <DashboardLayout activePage="dashboard/overview">
+        <div className="page decision-page">
+          <section className="card" aria-busy="true">
+            <p>{copy("Loading your data...", "Verileriniz yükleniyor...")}</p>
+          </section>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout activePage="dashboard/overview">
@@ -47,8 +66,9 @@ export default function DashboardPage() {
               <span>{copy("Product", "Ürün")}</span>
               <select
                 value={dashboardSelectedProductId || ""}
-                onChange={(event) => handleDashboardProductChange(event.target.value)}
+                onChange={(event) => setDashboardProductScope(event.target.value)}
               >
+                <option value="">{copy("All products (whole business)", "Tüm ürünler (işletmenin tamamı)")}</option>
                 {products.map((product) => (
                   <option value={product.id} key={product.id}>
                     {product.name || product.product_code || copy("Unnamed product", "İsimsiz ürün")}
@@ -102,6 +122,33 @@ export default function DashboardPage() {
                 </span>
               </article>
             ))}
+          </section>
+        ) : null}
+
+        {hasFinancialSourceData ? (
+          <section className="card" aria-label={copy("Executive summary", "Yönetici özeti")}>
+            <div className="card-header">
+              <div>
+                <span>{copy("Executive summary", "Yönetici özeti")}</span>
+                <h2>
+                  {copy(
+                    "What the investment needs and when it pays off",
+                    "Yatırımın ihtiyacı ve ne zaman karşılığını verdiği",
+                  )}
+                </h2>
+              </div>
+            </div>
+            <dl className="summary-grid">
+              {executiveSummary.map((item) => (
+                <div className={item.ok === false ? "is-failed" : undefined} key={item.key}>
+                  <dt>{item.label}</dt>
+                  <dd>
+                    <strong>{item.value}</strong>
+                    <small>{item.detail}</small>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </section>
         ) : (
           <section className="card" aria-label={copy("Missing inputs", "Eksik girdiler")}>

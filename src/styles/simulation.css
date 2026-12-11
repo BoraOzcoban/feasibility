@@ -95,6 +95,70 @@
     fill: var(--chart-expense);
   }
 
+  .parameter-group label > small {
+    color: var(--ink-muted);
+  }
+
+  .parameter-group:disabled input {
+    background: var(--surface-muted);
+  }
+
+  .cash-chart {
+    margin: 0;
+  }
+
+  .cash-chart .cash-zero {
+    stroke: var(--ink-muted);
+    stroke-dasharray: 4 4;
+  }
+
+  .cash-chart .cash-grid {
+    stroke: var(--line);
+  }
+
+  .cash-chart .cash-tick {
+    fill: var(--ink-muted);
+    font-size: 11px;
+  }
+
+  .cash-chart .cash-line {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2.5;
+  }
+
+  .cash-chart .cash-line.is-base,
+  .cash-legend .is-base::before {
+    stroke: var(--ink-muted);
+    background: var(--ink-muted);
+  }
+
+  .cash-chart .cash-line.is-variant,
+  .cash-legend .is-variant::before {
+    stroke: var(--module-simulation);
+    background: var(--module-simulation);
+  }
+
+  .cash-legend {
+    display: flex;
+    flex-wrap: wrap;
+    font-size: var(--text-sm);
+    gap: var(--space-4);
+    justify-content: center;
+    margin-top: var(--space-2);
+  }
+
+  .cash-legend span::before {
+    border-radius: 2px;
+    content: "";
+    display: inline-block;
+    height: 3px;
+    margin-right: 6px;
+    vertical-align: middle;
+    width: 16px;
+  }
+
   .sim-income-list {
     align-content: start;
     grid-template-columns: 1fr;

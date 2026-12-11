@@ -298,7 +298,7 @@ export default function FinancialModellingPage() {
   );
   const financialInputConfig = {
     cogsInflationAnnualPercent: {
-      label: copy("COGS inflation % / year", "SMM enflasyonu (% yıllık)"),
+      label: copy("Production cost inflation % / year", "Üretim maliyeti enflasyonu (% yıllık)"),
       min: "0",
     },
     discountRateAnnualPercent: {
@@ -371,7 +371,7 @@ export default function FinancialModellingPage() {
       min: "0",
     },
     opexInflationAnnualPercent: {
-      label: copy("OpEx inflation % / year", "OpEx enflasyonu (% yıllık)"),
+      label: copy("Overhead inflation % / year", "Genel gider enflasyonu (% yıllık)"),
       min: "0",
     },
     priceIncreaseAnnualPercent: {
@@ -422,7 +422,7 @@ export default function FinancialModellingPage() {
             {config.label}
             {config.info && <InfoTip label={`${config.label} ${copy("info", "bilgi")}`} text={config.info} />}
           </span>
-          <small>{isRequired ? copy("Required", "Zorunlu") : copy("Optional", "Opsiyonel")}</small>
+          <small>{isRequired ? copy("Required", "Zorunlu") : copy("Optional", "İsteğe bağlı")}</small>
         </span>
         {config.type === "select" ? (
           <select
@@ -561,7 +561,7 @@ export default function FinancialModellingPage() {
         <details className="card collapsible">
           <summary>
             <div>
-              <h2>{copy("Optional macro assumptions", "Opsiyonel makro varsayımlar")}</h2>
+              <h2>{copy("Optional: monthly increase rates", "İsteğe bağlı: aylık artış oranları")}</h2>
               <p>
                 {copy(
                   "These percentages can inflate material, wage, energy and overhead projections month by month. Leave empty or zero to ignore.",
@@ -581,8 +581,8 @@ export default function FinancialModellingPage() {
               <h2>{copy("Inflation and revaluation", "Enflasyon ve yeniden değerleme")}</h2>
               <p>
                 {copy(
-                  "Annual COGS, OpEx and price increase policies. Frequency controls how annual increases step through the projection.",
-                  "Yıllık SMM, OpEx ve fiyat artışı politikaları. Artış sıklığı yıllık artışların projeksiyona nasıl dağıtılacağını belirler.",
+                  "Yearly increases for production cost, overhead and selling price. Frequency sets in how many steps each year's increase is applied.",
+                  "Üretim maliyeti, genel giderler ve satış fiyatı için yıllık artış oranları. Artış sıklığı, yıllık artışın yıl içinde kaç adımda uygulanacağını belirler.",
                 )}
               </p>
             </div>
@@ -619,18 +619,18 @@ export default function FinancialModellingPage() {
       <form className="card" onSubmit={handleSaveFinancialExtraCost}>
         <div className="card-header">
           <div>
-            <h2>{copy("Optional expense", "Opsiyonel gider")}</h2>
+            <h2>{copy("Other costs", "Ek giderler")}</h2>
             <p>
               {copy(
-                "Add one-off or recurring costs without breaking the main assumption grid.",
-                "Ana varsayım gridini bozmadan tek seferlik veya tekrarlayan gider ekleyin.",
+                "Add costs such as rent or company set-up, either one-off or every month.",
+                "Kira veya şirket kuruluşu gibi giderleri tek seferlik ya da her ay tekrarlanan olarak ekleyin.",
               )}
             </p>
           </div>
         </div>
         <div className="form-grid">
           <label>
-            <span>{copy("Optional expense name", "Opsiyonel gider adı")}</span>
+            <span>{copy("Cost name", "Gider adı")}</span>
             <input
               type="text"
               value={financialExtraCostForm.name}
@@ -660,7 +660,7 @@ export default function FinancialModellingPage() {
             />
           </label>
           <button type="submit" disabled={financialLoading}>
-            {copy("Add Optional Expense", "Opsiyonel Gider Ekle")}
+            {copy("Add Cost", "Gider Ekle")}
           </button>
         </div>
       </form>
@@ -947,7 +947,7 @@ export default function FinancialModellingPage() {
                       <label className="optional-financial-field">
                         <span>
                           {copy("Loan name", "Kredi adı")}
-                          <small>{copy("Optional", "Opsiyonel")}</small>
+                          <small>{copy("Optional", "İsteğe bağlı")}</small>
                         </span>
                         <input
                           type="text"
@@ -1163,8 +1163,15 @@ export default function FinancialModellingPage() {
     const electricityCost = sum("electricityCost");
     const otherProductionCost = sum("otherProductionCost");
     const writeOffCost = sum("writeOffCost");
+    const idleLaborCost = sum("idleLaborCost");
     const grossProfit =
-      salesRevenue - materialCost - workforceCost - electricityCost - otherProductionCost - writeOffCost;
+      salesRevenue -
+      materialCost -
+      workforceCost -
+      idleLaborCost -
+      electricityCost -
+      otherProductionCost -
+      writeOffCost;
     const netIncome = sum("netIncome");
     const sellingCost = sum("sellingCost");
     const overheadCost = sum("overheadCost");
@@ -1186,6 +1193,7 @@ export default function FinancialModellingPage() {
       endingCash: toFiniteNumber(lastRow.cashBalance),
       grossMargin: salesRevenue ? (grossProfit / salesRevenue) * 100 : 0,
       grossProfit,
+      idleLaborCost,
       incomeTax: sum("incomeTax"),
       label:
         financialStatementPeriod === "monthly"
@@ -1241,6 +1249,17 @@ export default function FinancialModellingPage() {
       label: copy("Labor", "İşçilik"),
       tone: "cost",
       value: (period) => period.workforceCost,
+    },
+    {
+      detail: copy(
+        "Shift hours paid while there was no demand to produce for",
+        "Talep olmadığı için üretimde kullanılmayan vardiya saatlerinin ücreti",
+      ),
+      format: "money",
+      id: "idleLaborCost",
+      label: copy("Unused Capacity Labor", "Kullanılmayan Kapasite İşçiliği"),
+      tone: "cost",
+      value: (period) => period.idleLaborCost,
     },
     {
       detail: copy("Energy cost from operations", "Operasyonlardan gelen enerji maliyeti"),
@@ -1575,14 +1594,18 @@ export default function FinancialModellingPage() {
   const overviewMonthlyRevenue = toFiniteNumber(summary.salesRevenue) / overviewMonthCount;
   const overviewMonthlyCost = toFiniteNumber(summary.totalCost) / overviewMonthCount;
   const overviewMonthlyNet = toFiniteNumber(summary.netIncome) / overviewMonthCount;
+  // Cost of goods: materials, labour (used and unused shift hours), energy,
+  // depreciation and returns.
   const overviewProductionCost =
     toFiniteNumber(summary.materialCost) +
     toFiniteNumber(summary.workforceCost) +
+    toFiniteNumber(summary.idleLaborCost) +
     toFiniteNumber(summary.electricityCost) +
     toFiniteNumber(summary.otherProductionCost) +
     toFiniteNumber(summary.expiredWriteOffCost);
-  const overviewTaxAndFinanceCost =
-    toFiniteNumber(summary.vatPayable) + toFiniteNumber(summary.incomeTax) + toFiniteNumber(summary.loanInterest);
+  const overviewSellingCost = toFiniteNumber(summary.channelCost) + toFiniteNumber(summary.marketingCost);
+  // VAT is collected for the state and never an expense, so it stays out.
+  const overviewTaxAndFinanceCost = toFiniteNumber(summary.incomeTax) + toFiniteNumber(summary.loanInterest);
   const overviewInvestmentBase = Math.max(0, investmentTotal);
   const overviewRoiPercent = overviewInvestmentBase
     ? (toFiniteNumber(summary.netIncome) / overviewInvestmentBase) * 100
@@ -1593,75 +1616,100 @@ export default function FinancialModellingPage() {
   const readyValue = (value) => (overviewIsDecisionReady ? value : "-");
   const overviewKpis = [
     [
-      copy("Monthly net", "Aylık net"),
+      copy("Average monthly net profit", "Aylık ortalama net kâr"),
       readyValue(formatLira(overviewMonthlyNet)),
-      copy("Average of the selected projection horizon", "Seçili projeksiyon ufkunun aylık ortalaması"),
+      copy("over the selected period", "seçili dönem boyunca"),
     ],
     [
-      copy("Monthly revenue", "Aylık ciro"),
+      copy("Average monthly sales", "Aylık ortalama satış"),
       readyValue(formatLira(overviewMonthlyRevenue)),
-      copy("Revenue after channel effects", "Kanal etkilerinden sonra gelir"),
+      copy("after discounts and returns", "indirim ve iadeler düşülmüş"),
     ],
     [
-      copy("Cash runway", "Nakit dayanma"),
-      readyValue(`${formatNumber(summary.cashRunwayMonths)} ${copy("mo", "ay")}`),
-      copy("Months before cash turns negative", "Nakit negatifleşene kadar geçen süre"),
+      copy("Cash lasts", "Nakit kaç ay yetiyor"),
+      readyValue(
+        summary.cashRunwayMonths >= overviewMonthCount
+          ? copy("Whole period", "Tüm dönem")
+          : `${formatNumber(summary.cashRunwayMonths)} ${copy("mo", "ay")}`,
+      ),
+      summary.cashRunwayMonths === 0
+        ? copy("cash goes negative in the first month", "nakit ilk ayda eksiye düşüyor")
+        : copy("months before cash goes negative", "nakit eksiye düşene kadar geçen ay"),
     ],
     [
       copy("ROI", "Yatırım getirisi"),
       overviewInvestmentBase ? readyValue(`${formatNumber(overviewRoiPercent, 1)}%`) : "-",
-      copy("Net income divided by investment base", "Net kazancın yatırım tabanına oranı"),
+      copy("period net profit / total investment", "dönem net kârı / toplam yatırım"),
     ],
     [
       copy("Produced / Sold", "Üretilen / Satılan"),
       readyValue(`${formatNumber(summary.totalProduced)} / ${formatNumber(summary.netSoldUnits)}`),
-      copy("selected horizon units", "seçili ufuk adedi"),
+      copy("units in the selected period", "seçili dönemde, adet"),
     ],
     [
-      copy("Unsold Inventory", "Satılmayan Stok"),
+      copy("Stock at period end", "Dönem sonu stok"),
       readyValue(`${formatNumber(summary.unsoldInventoryUnits)} ${copy("units", "adet")}`),
-      copy("production above sales", "satışı aşan üretim"),
+      copy("made but not yet sold", "üretilmiş, satılmayı bekleyen"),
     ],
     [
-      copy("Required Cash", "Gerekli Nakit"),
+      copy("Own cash needed", "Kendi kaynağınızdan gereken nakit"),
       readyValue(formatLira(summary.initialCashRequired)),
-      copy("after initial loan and grant", "başlangıç kredi ve hibe sonrası"),
+      copy("beyond loans and grant, incl. salary and rent reserve", "kredi ve hibe dışında; maaş ve kira yedeği dahil"),
     ],
     [
       copy("Payback", "Geri Dönüş"),
       readyValue(formatMonth(summary.paybackMonth)),
-      copy("investment recovery month", "yatırımın geri dönüş ayı"),
+      copy("month the investment has paid itself back", "yatırımın kendini geri ödediği ay"),
     ],
   ];
+  // Each row is subtracted from the one above; together they add up to net profit.
   const overviewMoneyFlowRows = [
     {
       amount: summary.salesRevenue,
-      detail: copy("Product-linked channel forecast", "Ürüne bağlı kanal tahmini"),
-      label: copy("Sales revenue", "Satış geliri"),
+      detail: copy("After discounts and returns", "İndirim ve iadeler düşülmüş"),
+      label: copy("Net sales", "Net satışlar"),
       tone: "income",
     },
     {
       amount: -overviewProductionCost,
-      detail: copy("Material, labor, energy, write-off", "Malzeme, işçilik, enerji, fire/iade"),
+      detail: copy(
+        "Materials, labour, energy, depreciation and returns",
+        "Malzeme, işçilik, enerji, amortisman ve iadeler",
+      ),
       label: copy("Production cost", "Üretim maliyeti"),
       tone: "cost",
     },
     {
-      amount: -toFiniteNumber(summary.extraRecurringCost),
-      detail: copy("Recurring optional expenses", "Tekrarlayan opsiyonel giderler"),
-      label: copy("Overhead", "Genel gider"),
+      amount: -overviewSellingCost,
+      detail: copy(
+        "Channel commissions, customer acquisition, campaigns",
+        "Kanal komisyonu, müşteri edinme, kampanyalar",
+      ),
+      label: copy("Selling and marketing", "Satış ve pazarlama"),
+      tone: "cost",
+    },
+    {
+      amount: -toFiniteNumber(summary.overheadCost),
+      detail: copy(
+        "Recurring overhead and one-off start-up costs",
+        "Tekrarlayan genel giderler ve tek seferlik başlangıç giderleri",
+      ),
+      label: copy("Overhead", "Genel giderler"),
       tone: "cost",
     },
     {
       amount: -overviewTaxAndFinanceCost,
-      detail: copy("VAT, income tax and loan interest", "KDV, gelir vergisi ve kredi faizi"),
-      label: copy("Tax and finance", "Vergi ve finansman"),
+      detail: copy(
+        "Income tax and loan interest (VAT is not an expense)",
+        "Gelir vergisi ve kredi faizi (KDV gider değildir)",
+      ),
+      label: copy("Tax and interest", "Vergi ve faiz"),
       tone: "cost",
     },
     {
       amount: summary.netIncome,
-      detail: copy("Revenue minus tracked costs", "Gelir eksi takip edilen maliyetler"),
-      label: copy("Net return", "Net getiri"),
+      detail: copy("What is left for the owners", "Ortaklara kalan"),
+      label: copy("Net profit", "Net kâr"),
       tone: "net",
     },
   ];
@@ -1673,15 +1721,21 @@ export default function FinancialModellingPage() {
       tone: "cost",
     },
     {
-      amount: summary.extraRecurringCost,
-      id: "recurringExtraCost",
-      label: copy("Recurring overhead", "Tekrarlayan genel gider"),
+      amount: overviewSellingCost,
+      id: "sellingCost",
+      label: copy("Selling and marketing", "Satış ve pazarlama"),
+      tone: "cost",
+    },
+    {
+      amount: summary.overheadCost,
+      id: "overheadCost",
+      label: copy("Overhead and start-up", "Genel ve başlangıç giderleri"),
       tone: "cost",
     },
     {
       amount: overviewTaxAndFinanceCost,
       id: "taxFinance",
-      label: copy("Tax and finance", "Vergi ve finansman"),
+      label: copy("Tax and interest", "Vergi ve faiz"),
       tone: "cost",
     },
     {
@@ -1724,7 +1778,7 @@ export default function FinancialModellingPage() {
 
           <article className="card">
             <div className="card-header">
-              <h2>{copy("Saved Optional Expenses", "Kayıtlı Opsiyonel Giderler")}</h2>
+              <h2>{copy("Saved Costs", "Kayıtlı Ek Giderler")}</h2>
               <span>
                 {(model.extraCosts || []).length} {copy("records", "kayıt")}
               </span>
@@ -1773,8 +1827,7 @@ export default function FinancialModellingPage() {
         <div className="page-header">
           <div>
             <span>
-              {currentFinancialPage.group} /{" "}
-              {copy("Model connected to Operations data", "Operasyon verisine bağlı model")}
+              {currentFinancialPage.group} / {copy("Whole business, all products", "İşletmenin tamamı, tüm ürünler")}
             </span>
             <h1>{financialPageMeta.title}</h1>
             <p>{financialPageMeta.description}</p>
@@ -1824,11 +1877,13 @@ export default function FinancialModellingPage() {
           <article className="card">
             <div className="card-header">
               <div>
-                <span>{copy("Cost pressure", "Maliyet baskısı")}</span>
-                <h2>{copy("Largest cash needs", "En büyük nakit ihtiyaçları")}</h2>
+                <span>{copy("Where the money goes", "Para nereye gidiyor?")}</span>
+                <h2>{copy("Costs and investment, largest first", "Giderler ve yatırım, büyükten küçüğe")}</h2>
               </div>
               <span className="card-header-meta">
-                {overviewIsDecisionReady ? formatLira(overviewMonthlyCost) : "-"}
+                {overviewIsDecisionReady
+                  ? `${copy("Average monthly cost", "Aylık ortalama gider")}: ${formatLira(overviewMonthlyCost)}`
+                  : "-"}
               </span>
             </div>
             {renderBreakdownBars(

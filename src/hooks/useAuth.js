@@ -12,6 +12,9 @@ export function useAuth({ goTo }) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [theme, setTheme] = useState("light");
   const [session, setSession] = useState(null);
+  // False until the stored session has been read, so a signed-in user does not
+  // see the login form flash while it loads.
+  const [sessionReady, setSessionReady] = useState(!supabase);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const labels = text[form.language] || text.en;
@@ -37,9 +40,10 @@ export function useAuth({ goTo }) {
       setMode("login");
     }
 
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data }) => setSession(data.session))
+      .finally(() => setSessionReady(true));
 
     const {
       data: { subscription },
@@ -197,6 +201,7 @@ export function useAuth({ goTo }) {
     locale,
     mode,
     session,
+    sessionReady,
     setConfirmPassword,
     setForm,
     setMode,

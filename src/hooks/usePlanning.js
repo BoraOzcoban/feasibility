@@ -1,13 +1,6 @@
 // Sales strategy and simulation variants built on the financial model.
 import { useState } from "react";
-import {
-  buildFinancialFeasibilityModel,
-  getProjectionMonthCount,
-  getSalesForecastForMonth,
-  getSalesMultiplierPeriod,
-  toFiniteNumber,
-} from "../lib/feasibilityModel";
-import { emptyFinancialModel } from "../lib/financialService";
+import { getSalesMultiplierPeriod } from "../lib/feasibilityModel";
 import {
   deleteSimulationVariantRecord,
   emptySalesStrategy,
@@ -22,14 +15,10 @@ import { supabase } from "../lib/supabaseClient";
 export function usePlanning({
   copy,
   currentProfile,
-  financialHorizon,
-  financialModel,
-  financialSettingsForModel,
   goTo,
   labels,
   markWorkspaceSnapshotClean,
   operationsWorkspace,
-  operationsWorkspaceForFinance,
   routePath,
 }) {
   const [salesStrategy, setSalesStrategy] = useState(emptySalesStrategy);
@@ -222,29 +211,6 @@ export function usePlanning({
   }
 
   function addSimulationVariant() {
-    const linkedFinancialModel = buildFinancialFeasibilityModel(
-      financialModel,
-      salesStrategy,
-      financialSettingsForModel,
-      operationsWorkspaceForFinance,
-      financialHorizon,
-    );
-    const linkedSummary = linkedFinancialModel.summary || emptyFinancialModel.summary;
-    const horizonMonths = Math.max(1, getProjectionMonthCount(financialHorizon));
-    const monthlySalesUnits = Math.round(
-      toFiniteNumber(linkedSummary.netSoldUnits) / horizonMonths || getSalesForecastForMonth(salesStrategy, 0),
-    );
-    const monthlyProductionUnits = Math.max(
-      monthlySalesUnits,
-      Math.round(toFiniteNumber(linkedSummary.totalProduced) / horizonMonths),
-    );
-    const unitSalesPrice = toFiniteNumber(
-      linkedSummary.averageNetPrice,
-      toFiniteNumber(
-        operationsWorkspaceForFinance.product?.price,
-        toFiniteNumber(operationsWorkspaceForFinance.products[0]?.price),
-      ),
-    );
     const nextIndex = simulationVariants.length + 1;
     const nextId = `variant-${Date.now()}`;
     const nextVariant = {
@@ -253,33 +219,7 @@ export function usePlanning({
       label: copy("Variant", "Varyant") + ` ${nextIndex}`,
       name: copy("Variant", "Varyant") + ` ${nextIndex}`,
       path: `/simulation/${nextId}`,
-      parameters: {
-        ...emptySimulationVariant.parameters,
-        baseRevenue: Math.round(toFiniteNumber(linkedSummary.salesRevenue)),
-        discountPercent: 0,
-        fixedCost: Math.round(toFiniteNumber(linkedSummary.extraRecurringCost)),
-        grossMargin: linkedSummary.salesRevenue
-          ? Math.max(
-              0,
-              Math.round((toFiniteNumber(linkedSummary.netIncome) / toFiniteNumber(linkedSummary.salesRevenue)) * 100),
-            )
-          : 0,
-        marketShare: 0,
-        reputationScore: 0,
-        marketingBudget: 0,
-        productionUnits: monthlyProductionUnits,
-        returnRatePercent: 0,
-        salesUnits: monthlySalesUnits,
-        spoilagePercent: 0,
-        timeHorizonMonths: horizonMonths,
-        unitSalesPrice,
-        variableCostRatio: linkedSummary.salesRevenue
-          ? Math.min(
-              95,
-              Math.round((toFiniteNumber(linkedSummary.totalCost) / toFiniteNumber(linkedSummary.salesRevenue)) * 100),
-            )
-          : 0,
-      },
+      parameters: { ...emptySimulationVariant.parameters },
     };
 
     setSimulationVariants((current) => [...current, nextVariant]);
