@@ -25,7 +25,12 @@ test("a price change moves the variant's result and the variant saves", async ({
 test("the current plan is read-only and matches the dashboard decision", async ({ page }) => {
   await page.goto("/simulation/current-situation");
   await waitForData(page);
-  await expect(page.locator(".parameter-group")).toBeDisabled();
+  // Playwright counts form fields as disabled, not the <fieldset> around them.
+  const levers = page.locator(".parameter-group input");
+  await expect(levers).toHaveCount(6);
+  for (const input of await levers.all()) {
+    await expect(input).toBeDisabled();
+  }
   await expect(page.locator(".page-header button.primary")).toHaveCount(0);
 });
 
